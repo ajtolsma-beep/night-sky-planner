@@ -1612,6 +1612,7 @@ syncInputs();
 resize();
 computeHorizon();
 loadCatalog().then(() => requestRender(), e => setStatus('Star catalogue failed to load: ' + e.message))
+  .then(() => { if (window.splashDone) splashDone(); })
   .then(() => loadMilkyWay()).then(() => requestRender(), e => setStatus('Milky Way map failed to load: ' + e.message))
   .then(() => loadMoonMap()).then(() => requestRender(), e => setStatus('Moon map failed to load: ' + e.message));
 

@@ -11,9 +11,25 @@
 <link rel="icon" type="image/png" sizes="48x48" href="assets/icons/nsp-48.png">
 <link rel="apple-touch-icon" href="assets/icons/nsp-apple-180.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css?v=5cc56517">
+<link rel="stylesheet" href="style.css?v=4f49b5de">
 </head>
 <body>
+<div id="splash" aria-hidden="true">
+  <img src="assets/icons/nsp-512.png" alt="">
+  <div class="spT">Night Sky Planner</div>
+  <div class="spS">Astrometric console</div>
+  <div class="spBar"><i></i></div>
+</div>
+<script>
+  // The launch splash: up while the star catalogue loads, at least 1.8 s, at most 6 s; a tap skips it.
+  (function () {
+    var t0 = Date.now(), el = document.getElementById('splash'), gone = false;
+    function hide() { if (gone) return; gone = true; el.classList.add('out'); setTimeout(function () { el.remove(); }, 700); }
+    window.splashDone = function () { setTimeout(hide, Math.max(0, 1800 - (Date.now() - t0))); };
+    el.addEventListener('pointerdown', hide);
+    setTimeout(hide, 6000);
+  })();
+</script>
 <div id="app">
   <aside id="side">
     <header>
@@ -195,7 +211,7 @@
 <script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script>
 <script src="touch.js?v=32a49b6b"></script>
 <script src="remote.js?v=d117b1d8"></script>
-<script src="app.js?v=f9c248ea"></script>
+<script src="app.js?v=8c49c91c"></script>
 <script src="detail.js?v=35bdb965"></script>
 <script src="explore.js?v=b71eafc0"></script>
 <script src="poi.js?v=21e962ae"></script>
