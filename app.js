@@ -1332,7 +1332,8 @@ wrap.addEventListener('pointercancel', endDrag);
 // "What is this?": the button toggles a mode where a click identifies; a right-click always does.
 let WHAT_MODE = false;
 wrap.addEventListener('contextmenu', e => { e.preventDefault(); whatIs(...skyXY(e)); });
-for (const id of ['whatBtn', 'whatCard', 'sysBtn', 'menuBtn']) $(id).addEventListener('pointerdown', e => e.stopPropagation());
+// Taps on the buttons and cards stay theirs: the sky under them must not see them (a Viewfinder tap was reaching the sky as 'What is this?').
+for (const id of ['skyTools', 'whatCard', 'eclCard', 'menuBtn']) $(id).addEventListener('pointerdown', e => e.stopPropagation());
 $('menuBtn').addEventListener('click', () => toggleDrawer());
 // Two fingers: pinch to zoom, twist to turn the frame. The twist waits for a deliberate 6 degrees, so a pinch doesn't tilt it.
 addPinch(wrap, 0.0008, () => { drag = null; wrap.classList.remove('dragging'); FRAME_ROT = { acc: 0, on: false, raw: S.rot || 0, f0: S.focal }; },
