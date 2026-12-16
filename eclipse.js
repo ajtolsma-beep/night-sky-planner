@@ -65,6 +65,7 @@ function eclGo(kind, i) {
   const env = computeEnv(currentDate()), body = kind === 'solar' ? env.sun : env.moon;
   S.az = +body.az.toFixed(3); S.alt = +(body.alt + refr(body.alt)).toFixed(3);
   S.focal = kind === 'solar' ? 400 : 800;
+  TARGET = kind === 'solar' ? { name: 'Sun', body: 'Sun' } : { name: 'Moon', body: 'Moon' };   // keep it centred as the time moves
   syncInputs(); save(); needNight = true; requestRender(true);
   eclClose();
   // Shown now and again once the terrain for the new spot has loaded (that clears the status line).

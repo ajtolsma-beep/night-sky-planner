@@ -721,7 +721,10 @@ function drawEarthShadow(c, P, env, p, rad) {
   c.save(); c.beginPath(); c.arc(p[0], p[1], rad + 0.5, 0, 6.2832); c.clip();
   c.globalCompositeOperation = 'multiply';
   const g = c.createRadialGradient(sp[0], sp[1], 0, sp[0], sp[1], rp);
-  g.addColorStop(0, 'rgb(60,20,10)'); g.addColorStop(u * 0.7, 'rgb(95,32,14)'); g.addColorStop(u * 0.97, 'rgb(150,62,30)');
+  // While much of the Moon is still in sunlight, the eye (and a camera exposed for it) sees the umbra as a dark grey
+  // bite; the copper-red comes up as the lit part shrinks, and is full by totality.
+  const red = smooth(0.35, 0.02, env.lunarL), mix = (gr, cu) => `rgb(${gr.map((v, i) => Math.round(v + (cu[i] - v) * red)).join(',')})`;
+  g.addColorStop(0, mix([22, 21, 22], [60, 20, 10])); g.addColorStop(u * 0.7, mix([30, 28, 28], [95, 32, 14])); g.addColorStop(u * 0.97, mix([58, 52, 50], [150, 62, 30]));
   g.addColorStop(Math.min(1, u * 1.03), 'rgb(160,150,145)'); g.addColorStop(u + (1 - u) * 0.5, 'rgb(205,202,200)'); g.addColorStop(1, 'rgb(255,255,255)');
   c.fillStyle = g; c.fillRect(p[0] - rad - 1, p[1] - rad - 1, 2 * rad + 2, 2 * rad + 2);
   c.restore();
