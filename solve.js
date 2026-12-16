@@ -3,7 +3,7 @@
    catalogue, and work out exactly where the camera pointed. It all runs on the phone: no account, no signal needed.
    The solved photo is laid on the sky, and "Line up the frame" sets the planner's frame, lens and time to match it. */
 
-const SOLVE = { res: null, show: true, busy: false };
+const SOLVE = { res: null, show: true, busy: false, list: [], idx: 0, note: '' };
 const vdot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const vcross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const vnorm = v => { const n = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / n, v[1] / n, v[2] / n]; };
@@ -268,51 +268,87 @@ function refine(hy, stars, w, h, verSet, grid, tolAng) {
 }
 
 // ---------------------------------------------------------------- the button, the card and the sky overlay
-async function solveFile(file) {
-  if (SOLVE.busy) return;
+// Solve one photo: its solution, or an error saying why not (err.skip: it isn't a night-sky shot at all).
+async function solveOne(file, msg) {
+  const buf = await file.arrayBuffer(), ex = exifRead(buf);
+  let bmp;
+  try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+  catch (err) { throw new Error('This browser can\'t open that file. Use a JPEG (SnapBridge sends JPEGs).'); }
+  const sc = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)), w = Math.round(bmp.width * sc), h = Math.round(bmp.height * sc);
+  const can = document.createElement('canvas'); can.width = w; can.height = h;
+  const cx = can.getContext('2d', { willReadFrequently: true }); cx.drawImage(bmp, 0, 0, w, h);
+  bmp.close && bmp.close();
+  const px = cx.getImageData(0, 0, w, h).data;
+  // A bright picture (daytime, indoors) isn't a star shot: say so straight away instead of hunting for stars.
+  const lum = []; for (let k = 0; k < px.length; k += 4 * 97) lum.push(0.3 * px[k] + 0.59 * px[k + 1] + 0.11 * px[k + 2]);
+  lum.sort((a, b) => a - b);
+  if (lum[lum.length >> 1] > 90) { const e = new Error('Not a night-sky photo (it\'s too bright).'); e.skip = true; throw e; }
+  const ds = Math.min(1, 900 / Math.max(w, h)), view = document.createElement('canvas');
+  view.width = Math.round(w * ds); view.height = Math.round(h * ds); view.getContext('2d').drawImage(can, 0, 0, view.width, view.height);
+  msg('Finding the stars'); await tick();
+  const found = findStars(px, w, h);
+  if (found.stars.length < 8) { const e = new Error(`Only ${found.stars.length} stars found. It needs a sharp night-sky shot with at least a dozen clear stars.`); e.skip = true; throw e; }
+  while (!CAT.ready) { msg('Waiting for the star catalogue'); await new Promise(r => setTimeout(r, 300)); }
+  // The lens: the photo's own 35 mm-equivalent focal length if it has one, else its focal length on the planner's
+  // sensor, else the planner's lens, then the common ones.
+  const sens = SENSORS[S.sensor], crop = 36 / Math.max(sens.w, sens.h);
+  // Each guess is tried within 4%, or within 20% ("wide") when the lens isn't known; the wide sweep has no gaps.
+  const sweep = [14, 19, 26, 36, 50, 70, 98, 136].map(f => ({ f, wide: true }));
+  let guesses;
+  if (ex.f35 > 0) guesses = [{ f: ex.f35 }, { f: ex.f35, wide: true }];
+  else if (ex.focal > 0) guesses = [{ f: ex.focal * crop }, { f: ex.focal * 1.5 }, { f: ex.focal * 1.6 }, { f: ex.focal * 2 }, { f: ex.focal * crop, wide: true }];
+  else guesses = [{ f: S.focal * crop, wide: true }, ...sweep.filter(g => Math.abs(Math.log(g.f / (S.focal * crop))) > 0.2)];
+  let res = null;
+  for (const [gi, g] of guesses.entries()) {
+    const lab = gi ? ` (trying ${g.wide ? 'about ' : ''}${Math.round(g.f)} mm)` : '';
+    res = await solveAt(found.stars, w, h, g.f * Math.max(w, h) / 36, p => msg(`Matching ${found.stars.length} stars to the catalogue${lab}: ${p}%`), g.wide);
+    if (res) break;
+  }
+  if (!res) throw new Error(`Found ${found.stars.length} stars but couldn't match them to the catalogue. Lenses up to about 135 mm work best; ` +
+    'very long lenses, heavy cloud or a lot of foreground lights can stop it.');
+  res.ex = ex; res.view = view; res.when = exifTimeMs(ex); res.found = found.stars.length; res.name = file.name;
+  return res;
+}
+// Solve one or more photos (picked, or shared to the app). Star shots go on this session's list, newest first;
+// the card says which were skipped and why.
+async function solveFiles(files) {
+  files = [...files].filter(f => f && f.size); if (!files.length || SOLVE.busy) return;
   SOLVE.busy = true; $('solveBtn').classList.add('on');
-  const card = $('solveCard'), show = html => { card.innerHTML = '<button class="sclose" title="Close">✕</button>' + html; card.style.display = 'block'; };
+  const card = $('solveCard'), n = files.length, got = [], skipped = [], failed = [];
+  card.innerHTML = '<button class="sclose" title="Close">✕</button><b id="solveHead"></b><div class="snote" id="solveMsg"></div>'; card.style.display = 'block';
   try {
-    show('<b>Solving your photo…</b><div class="snote" id="solveMsg">Reading the photo</div>');
-    const msg = t => { const e = $('solveMsg'); if (e) e.textContent = t; };
-    const buf = await file.arrayBuffer(), ex = exifRead(buf);
-    let bmp;
-    try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
-    catch (err) { throw new Error('This browser can\'t open that file. Use a JPEG (SnapBridge sends JPEGs).'); }
-    const sc = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)), w = Math.round(bmp.width * sc), h = Math.round(bmp.height * sc);
-    const can = document.createElement('canvas'); can.width = w; can.height = h;
-    const cx = can.getContext('2d', { willReadFrequently: true }); cx.drawImage(bmp, 0, 0, w, h);
-    const ds = Math.min(1, 900 / Math.max(w, h)), view = document.createElement('canvas');
-    view.width = Math.round(w * ds); view.height = Math.round(h * ds); view.getContext('2d').drawImage(can, 0, 0, view.width, view.height);
-    bmp.close && bmp.close();
-    msg('Finding the stars'); await tick();
-    const found = findStars(cx.getImageData(0, 0, w, h).data, w, h);
-    if (found.stars.length < 8) throw new Error(`Only ${found.stars.length} stars found. It needs a sharp night-sky shot with at least a dozen clear stars.`);
-    while (!CAT.ready) { msg('Waiting for the star catalogue'); await new Promise(r => setTimeout(r, 300)); }
-    // The lens: the photo's own 35 mm-equivalent focal length if it has one, else its focal length on the planner's
-    // sensor, else the planner's lens, then the common ones.
-    const sens = SENSORS[S.sensor], crop = 36 / Math.max(sens.w, sens.h);
-    // Each guess is tried within 4%, or within 20% ("wide") when the lens isn't known; the wide sweep has no gaps.
-    const sweep = [14, 19, 26, 36, 50, 70, 98, 136].map(f => ({ f, wide: true }));
-    let guesses;
-    if (ex.f35 > 0) guesses = [{ f: ex.f35 }, { f: ex.f35, wide: true }];
-    else if (ex.focal > 0) guesses = [{ f: ex.focal * crop }, { f: ex.focal * 1.5 }, { f: ex.focal * 1.6 }, { f: ex.focal * 2 }, { f: ex.focal * crop, wide: true }];
-    else guesses = [{ f: S.focal * crop, wide: true }, ...sweep.filter(g => Math.abs(Math.log(g.f / (S.focal * crop))) > 0.2)];
-    let res = null;
-    for (const [gi, g] of guesses.entries()) {
-      const lab = gi ? ` (trying ${g.wide ? 'about ' : ''}${Math.round(g.f)} mm)` : '';
-      res = await solveAt(found.stars, w, h, g.f * Math.max(w, h) / 36, p => msg(`Matching ${found.stars.length} stars to the catalogue${lab}: ${p}%`), g.wide);
-      if (res) break;
+    for (const [k, f] of files.entries()) {
+      const head = $('solveHead'); if (head) head.textContent = n > 1 ? `Solving photo ${k + 1} of ${n}…` : 'Solving your photo…';
+      const msg = t => { const e = $('solveMsg'); if (e) e.textContent = (n > 1 ? f.name + ': ' : '') + t; };
+      msg('Reading the photo');
+      try { got.push(await solveOne(f, msg)); }
+      catch (err) { console.warn(f.name, err); (err.skip ? skipped : failed).push({ name: f.name, why: err.message }); }
     }
-    if (!res) throw new Error(`Found ${found.stars.length} stars but couldn't match them to the catalogue. Lenses up to about 135 mm work best; ` +
-      'very long lenses, heavy cloud or a lot of foreground lights can stop it.');
-    res.ex = ex; res.view = view; res.when = exifTimeMs(ex); res.found = found.stars.length; res.name = file.name;
-    SOLVE.res = res; SOLVE.show = true;
-    solveCard(); requestRender();
-  } catch (err) {
-    console.error(err);
-    show(`<b>Couldn't solve that photo</b><div class="snote">${err.message}</div>`);
   } finally { SOLVE.busy = false; $('solveBtn').classList.remove('on'); }
+  SOLVE.note = [skipped.length ? (skipped.length === 1 ? `Skipped ${skipped[0].name}: ${skipped[0].why}` : `Skipped ${skipped.length} photos that aren't star shots.`) : '',
+    ...failed.map(f => `${f.name}: ${f.why}`)].filter(Boolean).join('<br>');
+  if (got.length) {
+    got.reverse(); SOLVE.list = [...got, ...SOLVE.list].slice(0, 12); SOLVE.idx = 0; SOLVE.res = SOLVE.list[0]; SOLVE.show = true;
+    solveCard(); requestRender();
+  } else {
+    card.innerHTML = '<button class="sclose" title="Close">✕</button>' +
+      `<b>Couldn't solve ${n > 1 ? 'any of those photos' : 'that photo'}</b><div class="snote">${SOLVE.note}</div>`;
+  }
+}
+const solveFile = f => solveFiles([f]);
+
+// A photo shared to the app from SnapBridge or Gallery (Android's Share menu): the service worker keeps it in a
+// cache and opens the app with ?share=1; pick it up from there and solve it.
+async function solveShared() {
+  if (!/[?&]share=1/.test(location.search) || !('caches' in window)) return;
+  history.replaceState(null, '', location.pathname);
+  const c = await caches.open('nsp-share'), keys = await c.keys(), files = [];
+  for (const k of keys) {
+    const r = await c.match(k); await c.delete(k); if (!r) continue;
+    files.push(new File([await r.blob()], decodeURIComponent(r.headers.get('x-name') || 'shared.jpg'), { type: r.headers.get('content-type') || 'image/jpeg' }));
+  }
+  if (files.length) solveFiles(files);
+  else { const card = $('solveCard'); card.innerHTML = '<button class="sclose" title="Close">✕</button><b>Nothing came through the share</b><div class="snote">Try sharing the photo again.</div>'; card.style.display = 'block'; }
 }
 
 // What the solve found, in words, and the buttons.
@@ -348,7 +384,10 @@ function solveCard() {
   card.innerHTML = '<button class="sclose" title="Close">✕</button>' +
     `<b>Your photo, solved</b><div class="sname">${r.name}</div>` + rows.map(t => `<div class="srow">${t}</div>`).join('') +
     `<div class="snote">${when}</div>` +
-    `<div class="sbtns"><button data-act="line">Line up the frame</button><button data-act="show">${SOLVE.show ? 'Hide photo' : 'Show photo'}</button><button data-act="clear">Clear</button></div>`;
+    (SOLVE.note ? `<div class="snote">${SOLVE.note}</div>` : '') +
+    `<div class="sbtns"><button data-act="line">Line up the frame</button><button data-act="show">${SOLVE.show ? 'Hide photo' : 'Show photo'}</button><button data-act="clear">Clear</button></div>` +
+    (SOLVE.list.length > 1 ? `<div class="snav"><button data-act="prev" ${SOLVE.idx ? '' : 'disabled'}>‹ Newer</button><span>Photo ${SOLVE.idx + 1} of ${SOLVE.list.length} this session</span>` +
+      `<button data-act="next" ${SOLVE.idx < SOLVE.list.length - 1 ? '' : 'disabled'}>Older ›</button></div>` : '');
   card.style.display = 'block';
 }
 // Set the planner to the photo: its time (if it has one), aim, lens, orientation and turn; then follow it.
@@ -380,13 +419,21 @@ $('solveCard').addEventListener('click', e => {
   const act = e.target.dataset && e.target.dataset.act;
   if (act === 'line') solveLineUp();
   else if (act === 'show') { SOLVE.show = !SOLVE.show; solveCard(); requestRender(); }
-  else if (act === 'clear') { SOLVE.res = null; if (TARGET && TARGET.name === 'Your photo') TARGET = null; solveCard(); requestRender(); }
+  else if (act === 'prev' || act === 'next') {
+    SOLVE.idx = clamp(SOLVE.idx + (act === 'next' ? 1 : -1), 0, SOLVE.list.length - 1); SOLVE.res = SOLVE.list[SOLVE.idx]; SOLVE.note = '';
+    if (TARGET && TARGET.name === 'Your photo') TARGET = null;
+    solveCard(); requestRender();
+  } else if (act === 'clear') {                                     // this photo off the list; the next one shows
+    SOLVE.list.splice(SOLVE.idx, 1); SOLVE.idx = Math.min(SOLVE.idx, SOLVE.list.length - 1); SOLVE.res = SOLVE.list[SOLVE.idx] || null; SOLVE.note = '';
+    if (TARGET && TARGET.name === 'Your photo') TARGET = null; solveCard(); requestRender();
+  }
 });
 $('solveBtn').addEventListener('click', () => {
   if (SOLVE.res && $('solveCard').style.display !== 'block') { solveCard(); return; }   // bring the last result back
   $('solveFile').click();
 });
-$('solveFile').addEventListener('change', () => { const f = $('solveFile').files[0]; $('solveFile').value = ''; if (f) solveFile(f); });
+$('solveFile').addEventListener('change', () => { const fs = [...$('solveFile').files]; $('solveFile').value = ''; solveFiles(fs); });
+solveShared();
 for (const id of ['solveBtn', 'solveCard']) $(id).addEventListener('pointerdown', e => e.stopPropagation());
 
 // On the sky: the photo itself (blended in, warped onto the sky in small triangles), its outline, and rings on the

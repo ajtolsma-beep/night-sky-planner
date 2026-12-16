@@ -11,7 +11,7 @@
 <link rel="icon" type="image/png" sizes="48x48" href="assets/icons/nsp-48.png">
 <link rel="apple-touch-icon" href="assets/icons/nsp-apple-180.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css?v=ae8ae2f2">
+<link rel="stylesheet" href="style.css?v=d2bf3f54">
 </head>
 <body>
 <div id="splash" aria-hidden="true">
@@ -203,7 +203,7 @@
       <div id="whatCard"></div>
       <div id="eclCard"></div>
       <div id="solveCard"></div>
-      <input type="file" id="solveFile" accept="image/jpeg,image/png,image/*" hidden>
+      <input type="file" id="solveFile" accept="image/jpeg,image/png,image/*" multiple hidden>
     </div>
     <canvas id="timeline"></canvas>
     <div id="info"></div>
@@ -221,7 +221,7 @@
 <script src="space.js?v=8952e431"></script>
 <script src="eclipse.js?v=e70bf182"></script>
 <script src="lp.js?v=fc11e065"></script>
-<script src="solve.js?v=e0f669a5"></script>
+<script src="solve.js?v=f61030c6"></script>
 <script>
   phoneLayout(); PHONE.addEventListener('change', phoneLayout);
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost'))

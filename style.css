@@ -430,3 +430,6 @@ section.shut > :not(h2) { display: none !important; }
 #solveCard .sbtns button:first-child { background: linear-gradient(135deg, #3b6fe0, #2b8fd0); border-color: #8fb4ff; color: #fff; }
 body.phone #solveCard { left: 8px; right: 8px; width: auto; bottom: 60px; max-height: 62%; }
 body.console #skyTools #solveBtn { --cap: var(--mint); }
+#solveCard .snav { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 8px; padding-top: 7px; border-top: 1px solid rgba(120,140,190,0.18); color: #9fb0c9; font-size: 11px; }
+#solveCard .snav button { background: none; border: 1px solid rgba(160,185,240,0.3); border-radius: 999px; color: #cfe0ff; padding: 4px 10px; font: 11px system-ui, sans-serif; cursor: pointer; }
+#solveCard .snav button:disabled { opacity: 0.35; cursor: default; }
