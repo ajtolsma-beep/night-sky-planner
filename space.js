@@ -120,7 +120,7 @@ function spFillGo() {
   const go = document.getElementById('spGo'); if (!go) return;
   const opt = n => `<option>${n}</option>`;
   go.innerHTML = `<optgroup label="Planets">${['Sun', ...SP_PLANETS.slice(0, 3), 'Moon', ...SP_PLANETS.slice(3), 'Pluto'].map(opt).join('')}</optgroup>` +
-    (SP_CRAFT.length ? `<optgroup label="Spacecraft">${SP_CRAFT.map(opt).join('')}</optgroup>` : '');
+    (SP_CRAFT.length && SP.showCraft !== false ? `<optgroup label="Spacecraft">${SP_CRAFT.map(opt).join('')}</optgroup>` : '');
   go.value = SP.focus;
 }
 // A body's frame: pole, prime meridian (X) and 90 degrees east of it (Y), in EQJ.
@@ -141,6 +141,7 @@ function spBuild() {
   const box = document.createElement('div'); box.id = 'spWrap';
   box.innerHTML = `<canvas id="spCan"></canvas>
     <div id="spBar"><button id="spBack">← Back to the ground</button><b id="spName"></b><span id="spInfo"></span>
+      <label class="spCraftT" title="Show or hide the spacecraft (Voyager, New Horizons…) and their paths"><input type="checkbox" id="spCraftOn"> Spacecraft</label>
       <span class="spGo">Fly to <select id="spGo"></select></span>
 </div>
     <div id="spYear"><button id="spPlay" title="Play through the year">▶</button>
@@ -153,6 +154,15 @@ function spBuild() {
   go.onchange = () => spFlyTo(go.value);
   for (const ev of ['pointerdown', 'wheel', 'contextmenu', 'dblclick']) box.addEventListener(ev, e => e.stopPropagation());
   document.getElementById('spBack').onclick = () => exitSpace();
+  // Spacecraft on or off, remembered between visits.
+  SP.showCraft = localStorage.getItem('nsp.craft') !== '0';
+  const ct = document.getElementById('spCraftOn'); ct.checked = SP.showCraft;
+  ct.addEventListener('change', () => {
+    SP.showCraft = ct.checked; localStorage.setItem('nsp.craft', ct.checked ? '1' : '0');
+    if (!ct.checked && spIsCraft(SP.focus)) spFlyTo('Sun');          // don't stay parked on something hidden
+    const keep = document.getElementById('spGo').value; spFillGo(); document.getElementById('spGo').value = SP.showCraft || !spIsCraft(keep) ? keep : SP.focus;
+    document.getElementById('spTip').style.display = 'none'; spDraw(true);
+  });
   document.getElementById('spPlay').onclick = spTogglePlay;
   document.getElementById('spDay').addEventListener('input', e => spSetDay(+e.target.value));
   const cv = document.getElementById('spCan');
