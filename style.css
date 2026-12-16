@@ -321,10 +321,7 @@ body.console {
   --card: rgba(14,16,28,0.72); --line: #22263c; --line2: #353a5a; --glass: rgba(8,10,20,0.82); --glassLine: rgba(255,169,77,0.28);
   --mono: ui-monospace, "Cascadia Mono", "Consolas", "Roboto Mono", monospace;
 }
-/* Faint scanlines over the sky and the panel. */
-body.console #skyWrap::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 4;
-  background: repeating-linear-gradient(0deg, rgba(255,255,255,0.022) 0 1px, transparent 1px 3px); }
+/* Faint scanlines on the panel only (taken off the sky view on 2026-12-15: Adam preferred a clean sky). */
 body.console #side { background: radial-gradient(120% 60% at 0% 0%, rgba(255,169,77,0.07), transparent 60%), #07080f; }
 body.console #side { background-image: repeating-linear-gradient(0deg, rgba(255,255,255,0.018) 0 1px, transparent 1px 3px), radial-gradient(120% 60% at 0% 0%, rgba(255,169,77,0.07), transparent 60%); }
 /* Header: title in condensed caps, a live Modified Julian Date under it. */
