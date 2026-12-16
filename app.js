@@ -784,7 +784,24 @@ function drawFrame(c, V) {
     c.moveTo(x0 + V.fw * i / 3, y0); c.lineTo(x0 + V.fw * i / 3, -y0);
     c.moveTo(x0, y0 + V.fh * i / 3); c.lineTo(-x0, y0 + V.fh * i / 3);
   }
-  c.stroke(); c.restore();
+  c.stroke();
+  if (CONSOLE_ON()) {                                  // console look: amber corner brackets and tick marks along the edges
+    const L = Math.min(22, V.fw / 6, V.fh / 6);
+    c.strokeStyle = 'rgba(255,169,77,0.95)'; c.lineWidth = 2.5; c.lineCap = 'round'; c.beginPath();
+    for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      const px = sx * V.fw / 2, py = sy * V.fh / 2;
+      c.moveTo(px - sx * L, py); c.lineTo(px, py); c.lineTo(px, py - sy * L);
+    }
+    c.stroke();
+    c.strokeStyle = 'rgba(180,162,240,0.55)'; c.lineWidth = 1; c.beginPath();
+    for (let i = 1; i < 10; i++) {
+      const tx = x0 + V.fw * i / 10, ty = y0 + V.fh * i / 10, t = i === 5 ? 9 : 4;
+      c.moveTo(tx, y0); c.lineTo(tx, y0 + t); c.moveTo(tx, -y0); c.lineTo(tx, -y0 - t);
+      c.moveTo(x0, ty); c.lineTo(x0 + t, ty); c.moveTo(-x0, ty); c.lineTo(-x0 - t, ty);
+    }
+    c.stroke(); c.lineCap = 'butt';
+  }
+  c.restore();
   // Turned: the angle sits by the frame's top corner; tap it to straighten.
   if (V.rot) {
     const [hx, hy] = V.handle, t = `⟲ ${V.rot > 0 ? '+' : ''}${(+V.rot).toFixed(1)}°`;
@@ -802,7 +819,12 @@ function drawFrame(c, V) {
   c.strokeText(ft, tx, ty); c.fillText(ft, tx, ty);
   c.textAlign = 'left'; c.textBaseline = 'alphabetic';
   const cx = W / 2, cy = H / 2;
-  c.strokeStyle = 'rgba(255,255,255,0.4)'; c.beginPath(); c.moveTo(cx - 6, cy); c.lineTo(cx + 6, cy); c.moveTo(cx, cy - 6); c.lineTo(cx, cy + 6); c.stroke();
+  if (CONSOLE_ON()) {                                  // a ranging reticle: a gapped ring and a centre dot
+    c.strokeStyle = 'rgba(255,204,138,0.75)'; c.lineWidth = 1.2; c.beginPath();
+    for (let k = 0; k < 4; k++) { c.moveTo(cx + 11 * Math.cos(k * Math.PI / 2 + 0.35), cy + 11 * Math.sin(k * Math.PI / 2 + 0.35)); c.arc(cx, cy, 11, k * Math.PI / 2 + 0.35, k * Math.PI / 2 + 1.22); }
+    c.moveTo(cx - 18, cy); c.lineTo(cx - 13, cy); c.moveTo(cx + 13, cy); c.lineTo(cx + 18, cy); c.moveTo(cx, cy - 18); c.lineTo(cx, cy - 13); c.moveTo(cx, cy + 13); c.lineTo(cx, cy + 18);
+    c.stroke(); c.fillStyle = 'rgba(255,204,138,0.9)'; c.beginPath(); c.arc(cx, cy, 1.6, 0, 6.2832); c.fill();
+  } else { c.strokeStyle = 'rgba(255,255,255,0.4)'; c.beginPath(); c.moveTo(cx - 6, cy); c.lineTo(cx + 6, cy); c.moveTo(cx, cy - 6); c.lineTo(cx, cy + 6); c.stroke(); }
 }
 
 function render(step, useFine) {
@@ -1674,3 +1696,18 @@ $('vfBtn').addEventListener('click', () => vfToggle(!VF.on));
 document.addEventListener('visibilitychange', async () => {
   if (VF.on && !document.hidden && !VF.lock) { try { VF.lock = await navigator.wakeLock.request('screen'); } catch (err) { /* ignore */ } }
 });
+
+// ---------------------------------------------------------------- console look (on by default) and the header's live MJD
+const CONSOLE_ON = () => document.body.classList.contains('console');
+(function consoleTheme() {
+  const on = localStorage.getItem('nsp.console') !== '0';
+  document.body.classList.toggle('console', on); $('consoleOn').checked = on;
+  $('consoleOn').addEventListener('change', () => {
+    document.body.classList.toggle('console', $('consoleOn').checked);
+    localStorage.setItem('nsp.console', $('consoleOn').checked ? '1' : '0');
+    requestRender(false); drawTimeline();
+  });
+  // Modified Julian Date of the moment shown: days since 1858-11-17 00:00 UT.
+  const tick = () => { const m = currentDate().getTime() / 86400000 + 40587; $('mjd').textContent = 'MJD ' + m.toFixed(3); };
+  tick(); setInterval(tick, 1000);
+})();

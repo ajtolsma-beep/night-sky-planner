@@ -311,3 +311,83 @@ body.phone #vfBtn, body.touch #vfBtn { display: inline-flex !important; }
   padding: 6px 12px; border-radius: 999px; font-size: 12px; color: #dfe8ff; background: rgba(12,17,30,0.8); border: 1px solid rgba(160,190,255,0.35); text-align: center; }
 body.vf #vfNote:not(:empty) { display: block; }
 body.vf #vfNote.gone { display: none; }
+
+/* ================================================================ Console look (2026-12-15): a science-station theme over everything.
+   Original design: pill segments with coloured end caps, condensed uppercase labels, amber/lavender/blue readouts. */
+@font-face { font-family: "Antonio"; src: url("assets/fonts/Antonio.ttf") format("truetype"); font-weight: 100 700; font-display: swap; }
+body.console {
+  --amber: #ffa94d; --amber2: #ffcc8a; --lav: #b4a2f0; --peri: #8fb0ff; --sky: #7fd0ff; --rust: #e0805a; --mint: #7fe0c4;
+  --acc: var(--amber); --acc2: var(--amber2); --cond: "Antonio", "Bahnschrift SemiCondensed", "Roboto Condensed", "Arial Narrow", sans-serif;
+  --card: rgba(14,16,28,0.72); --line: #22263c; --line2: #353a5a; --glass: rgba(8,10,20,0.82); --glassLine: rgba(255,169,77,0.28);
+  --mono: ui-monospace, "Cascadia Mono", "Consolas", "Roboto Mono", monospace;
+}
+/* Faint scanlines over the sky and the panel. */
+body.console #skyWrap::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 4;
+  background: repeating-linear-gradient(0deg, rgba(255,255,255,0.022) 0 1px, transparent 1px 3px); }
+body.console #side { background: radial-gradient(120% 60% at 0% 0%, rgba(255,169,77,0.07), transparent 60%), #07080f; }
+body.console #side { background-image: repeating-linear-gradient(0deg, rgba(255,255,255,0.018) 0 1px, transparent 1px 3px), radial-gradient(120% 60% at 0% 0%, rgba(255,169,77,0.07), transparent 60%); }
+/* Header: title in condensed caps, a live Modified Julian Date under it. */
+body.console #side header { background: linear-gradient(90deg, rgba(255,169,77,0.16), transparent 75%); border-bottom: 2px solid var(--amber); }
+body.console #side h1 { font-family: var(--cond); font-weight: 600; font-size: 22px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--amber2); }
+body.console #side h1 .hT { display: flex; flex-direction: column; line-height: 1.05; }
+.hSub { display: none; }
+body.console .hSub { display: block; font: 500 10.5px var(--cond); letter-spacing: 2.2px; color: var(--lav); margin-top: 3px; }
+body.console #mjd { color: var(--sky); font-family: var(--mono); letter-spacing: 0; font-size: 10.5px; }
+/* Sections: a coloured spine with a rounded elbow, a numbered caption. */
+body.console #side { counter-reset: sec; }
+body.console section { counter-increment: sec; position: relative; border: 0; border-radius: 0 6px 6px 0; margin: 10px 10px 10px 12px;
+  padding: 12px 12px 10px 18px; background: var(--card); --spine: var(--amber); }
+body.console section::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 7px; border-radius: 14px 0 0 14px; background: var(--spine); }
+body.console section:nth-of-type(4n+2) { --spine: var(--lav); }
+body.console section:nth-of-type(4n+3) { --spine: var(--peri); }
+body.console section:nth-of-type(4n) { --spine: var(--rust); }
+body.console section h2 { font: 600 14px var(--cond); letter-spacing: 2px; text-transform: uppercase; color: var(--spine); margin: -2px 0 10px; }
+body.console section h2::before { content: counter(sec, decimal-leading-zero); width: auto; height: auto; padding: 1px 8px; border-radius: 999px;
+  background: var(--spine); color: #07080f; font: 600 11px var(--cond); letter-spacing: 1px; }
+body.console section h2::after { content: ""; flex: 1; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--spine), transparent); opacity: .55; }
+body.console .row label, body.console .checks label, body.console details summary { font-family: var(--cond); font-size: 13px; letter-spacing: .6px; text-transform: uppercase; color: #b9b3cf; }
+body.console .row label:has(input[type=checkbox]), body.console .checks label { text-transform: none; letter-spacing: .3px; font-size: 13.5px; }
+body.console input, body.console select { background: #0c0e1c; border-color: #2e3352; border-radius: 4px; font-family: var(--mono); font-size: 12.5px; color: #e8e4ff; }
+body.console input:focus, body.console select:focus { border-color: var(--amber); box-shadow: 0 0 0 3px rgba(255,169,77,0.18); }
+body.console button { font-family: var(--cond); letter-spacing: 1px; text-transform: uppercase; border-radius: 999px; background: #1a1830; border-color: #3a3560; color: #e9e2ff; }
+body.console button:hover { background: #2a2548; border-color: var(--lav); }
+body.console .presets button { background: var(--lav); border: 0; color: #0b0a18; font-weight: 600; }
+body.console .presets button:hover { background: var(--amber2); }
+body.console #redBtn { font-family: var(--cond); letter-spacing: 1.5px; }
+body.console .readout, body.console #info { font-family: var(--mono); font-size: 12px; }
+body.console input[type=range]::-webkit-slider-runnable-track { height: 6px; background: linear-gradient(90deg, var(--amber) 0, var(--lav) 100%); opacity: .75; }
+body.console input[type=range]::-webkit-slider-thumb { width: 12px; height: 20px; margin-top: -7px; border-radius: 6px; background: #f4ecff; box-shadow: 0 0 0 2px #07080f, 0 0 10px rgba(255,169,77,0.6); }
+body.console input[type=range]::-moz-range-track { height: 6px; background: linear-gradient(90deg, var(--amber), var(--lav)); }
+body.console input[type=range]::-moz-range-thumb { width: 12px; height: 20px; border-radius: 6px; background: #f4ecff; }
+body.console input[type=checkbox] { accent-color: var(--amber); }
+/* Floating readouts: a coloured end cap on the left, mono digits. */
+body.console #hud { border: 0; border-left: 8px solid var(--amber); border-radius: 14px 6px 6px 14px; font-family: var(--mono); font-size: 11.5px; color: #d9d3f0; padding-left: 12px; }
+body.console #hud b { font-family: var(--cond); font-size: 14px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--amber2); font-weight: 600; }
+body.console #whatCard, body.console #eclCard, body.console #spRover, body.console #spTip, body.console #exTip { border: 0; border-top: 6px solid var(--lav); border-radius: 6px; }
+body.console #whatCard b, body.console #eclCard b, body.console #spRover b { font-family: var(--cond); letter-spacing: 1px; text-transform: uppercase; color: var(--amber2); font-weight: 600; }
+/* Toolbar and bars: pills, each with a coloured cap. */
+body.console #skyTools button, body.console #menuBtn, body.console #spBar button, body.console #exBar button, body.console #spYear button {
+  --cap: var(--peri); font: 600 13px var(--cond); letter-spacing: 1.5px; text-transform: uppercase; border: 0; border-radius: 999px; color: #ece6ff;
+  padding-left: 20px !important; background: linear-gradient(90deg, var(--cap) 0 11px, #07080f 11px 14px, var(--glass) 14px); }
+body.console #skyTools #eclBtn { --cap: var(--lav); } body.console #skyTools #sysBtn { --cap: var(--amber); }
+body.console #skyTools #whatBtn { --cap: var(--mint); } body.console #skyTools #vfBtn { --cap: var(--rust); } body.console #menuBtn { --cap: var(--amber); }
+body.console #skyTools #playBtn { padding-left: 0 !important; background: var(--amber); color: #120a00; }
+body.console #skyTools button.on, body.console #spBar button.on, body.console #exBar button.on { background: var(--amber); color: #120a00; }
+body.console #skyTools button.on .ic { color: #120a00; }
+body.console #skyTools .ic { color: inherit; opacity: .8; }
+body.console #spBar .spNight, body.console #spBar .spCraftT, body.console #exNight { font-family: var(--cond); letter-spacing: 1px; text-transform: uppercase; border-color: rgba(180,162,240,0.3); }
+body.console #spBar b, body.console #exBar b { font-family: var(--cond); letter-spacing: 1.5px; text-transform: uppercase; color: var(--amber2); }
+/* Lens strip: a row of segments, the chosen one lit amber. */
+body.console #lensBar { gap: 3px; padding: 3px; border: 0; background: rgba(8,10,20,0.85); }
+body.console #lensBar button { font: 600 14px var(--mono); letter-spacing: 0; text-transform: none; border-radius: 4px; background: rgba(180,162,240,0.14); color: #e2dbff; }
+body.console #lensBar button:first-child { border-radius: 999px 4px 4px 999px; } body.console #lensBar button:last-child { border-radius: 4px 999px 999px 4px; }
+body.console #lensBar button:hover { background: rgba(180,162,240,0.32); }
+body.console #lensBar button.on { background: var(--amber); color: #120a00; }
+/* Night summary and timeline. */
+body.console #info { border-top: 2px solid var(--lav); }
+body.console #info .k { font-family: var(--cond); font-size: 13px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--amber); }
+body.console #timeline { border-top: 2px solid var(--amber); }
+body.phone.console #hud { font-size: 10.5px; letter-spacing: -0.2px; }
+body.phone.console #hud b { font-size: 13px; }
+body.phone.console #side h1 { font-size: 18px; letter-spacing: 1px; }

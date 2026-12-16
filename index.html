@@ -10,13 +10,13 @@
 <link rel="icon" href="assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css?v=5bf569d9">
+<link rel="stylesheet" href="style.css?v=5cc56517">
 </head>
 <body>
 <div id="app">
   <aside id="side">
     <header>
-      <h1><img src="assets/icons/icon-192.png" alt="" class="logo">Night Sky Planner</h1>
+      <h1><img src="assets/icons/icon-192.png" alt="" class="logo"><span class="hT">Night Sky Planner<small class="hSub">Astrometric console · <span id="mjd">MJD —</span></small></span></h1>
       <button id="redBtn" title="Red night mode for use in the field">Red mode</button>
     </header>
 
@@ -122,6 +122,7 @@
 
     <section>
       <h2>Show</h2>
+      <div class="row"><label><input id="consoleOn" type="checkbox"> Console look (science-station theme)</label></div>
       <div class="checks">
         <label><input type="checkbox" data-show="stars"> Stars</label>
         <label><input type="checkbox" data-show="lines"> Constellations</label>
@@ -159,6 +160,7 @@
           <p><b>Moon and planets:</b> Moon: NASA LRO / SVS CGI Moon Kit. Planet maps: Solar System Scope (CC BY 4.0, solarsystemscope.com). Jupiter: Cassini PIA07782 (NASA/JPL/Space Science Institute/University of Arizona). Saturn map and ring profile created by Björn Jónsson (bjj.mmedia.is), from Cassini and Voyager data. Pluto: New Horizons global mosaic (NASA/JHUAPL/SwRI).</p>
           <p><b>Earth:</b> NASA Earth Observatory Blue Marble Next Generation and Black Marble 2016; NASA GIBS VIIRS Black Marble tiles.</p>
           <p><b>Positions:</b> Astronomy Engine (Don Cross). Moons: JPL planetary satellite mean elements and physical parameters, phased to JPL Horizons. Spacecraft: JPL Horizons.</p>
+          <p><b>Type:</b> Antonio (The Antonio Project Authors, SIL Open Font License 1.1).</p>
           <p><b>Maps:</b> Esri World Imagery, OpenTopoMap (© OpenStreetMap contributors, SRTM), AWS Terrain Tiles, Nominatim place search (OpenStreetMap). Light pollution and Bortle class: David Lorenz, Light Pollution Atlas 2022 (from VIIRS).</p>
         </div>
       </details>
@@ -192,7 +194,7 @@
 <script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script>
 <script src="touch.js?v=32a49b6b"></script>
 <script src="remote.js?v=d117b1d8"></script>
-<script src="app.js?v=cba65433"></script>
+<script src="app.js?v=f9c248ea"></script>
 <script src="detail.js?v=35bdb965"></script>
 <script src="explore.js?v=8513faeb"></script>
 <script src="poi.js?v=21e962ae"></script>
