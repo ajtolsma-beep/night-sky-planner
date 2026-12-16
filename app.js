@@ -35,7 +35,8 @@ function todayISO() {
 const S = {
   lat: 36.0596, lon: -112.1093, eye: 1.6, groundElev: null,
   date: todayISO(), tz: -7, minutes: 600,          // minutes after local noon (600 = 22:00)
-  sensor: 'ff', focal: 24, portrait: false, aperture: 2.8, pitch: 5.9,
+  sensor: 'ff', focal: 24, portrait: false, rot: 0,   // rot: frame rotation, degrees clockwise
+  aperture: 2.8, pitch: 5.9,
   az: 180, alt: 15, bortle: 3, look: 'photo', night: 0.08,   // night: planets' dark-side brightness (0-1)
   show: { stars: true, lines: true, mw: true, planets: true, labels: true, grid: true, terrain: true, dso: true, spots: true },
   horizon: null,                                   // Float32Array(720): terrain altitude (deg) every 0.5° of azimuth
@@ -43,7 +44,7 @@ const S = {
 (function loadSaved() {
   try {
     const s = JSON.parse(localStorage.getItem('nightsky.state') || '{}');
-    for (const k of ['lat', 'lon', 'eye', 'tz', 'sensor', 'focal', 'portrait', 'aperture', 'pitch', 'az', 'alt', 'bortle', 'look', 'night']) if (k in s) S[k] = s[k];
+    for (const k of ['lat', 'lon', 'eye', 'tz', 'sensor', 'focal', 'portrait', 'rot', 'aperture', 'pitch', 'az', 'alt', 'bortle', 'look', 'night']) if (k in s) S[k] = s[k];
     if (s.show) Object.assign(S.show, s.show);
     if (!SENSORS[S.sensor]) S.sensor = 'ff';
   } catch (e) { /* ignore */ }
@@ -51,7 +52,7 @@ const S = {
 // A shot can be opened from the address: ?lat=&lon=&date=YYYY-MM-DD&time=HH:MM&tz=&az=&alt=&focal=&portrait=1&bortle=
 (function fromAddress() {
   const q = new URLSearchParams(location.search); if (!q.has('lat') && !q.has('date')) return;
-  for (const k of ['lat', 'lon', 'tz', 'az', 'alt', 'focal', 'bortle']) if (q.has(k) && !isNaN(+q.get(k))) S[k] = +q.get(k);
+  for (const k of ['lat', 'lon', 'tz', 'az', 'alt', 'focal', 'bortle', 'rot']) if (q.has(k) && !isNaN(+q.get(k))) S[k] = +q.get(k);
   if (/^\d{4}-\d{2}-\d{2}$/.test(q.get('date') || '')) S.date = q.get('date');
   const t = /^(\d{1,2}):(\d{2})$/.exec(q.get('time') || '');
   if (t) S.minutes = ((+t[1] * 60 + +t[2] - 720) % 1440 + 1440) % 1440;
@@ -59,8 +60,8 @@ const S = {
   S.shotFromAddress = true;
 })();
 function save() {
-  const { lat, lon, eye, tz, sensor, focal, portrait, aperture, pitch, az, alt, bortle, look, show, night } = S;
-  localStorage.setItem('nightsky.state', JSON.stringify({ lat, lon, eye, tz, sensor, focal, portrait, aperture, pitch, az, alt, bortle, look, show, night }));
+  const { lat, lon, eye, tz, sensor, focal, portrait, rot, aperture, pitch, az, alt, bortle, look, show, night } = S;
+  localStorage.setItem('nightsky.state', JSON.stringify({ lat, lon, eye, tz, sensor, focal, portrait, rot, aperture, pitch, az, alt, bortle, look, show, night }));
 }
 
 // ---------------------------------------------------------------- time
@@ -323,9 +324,13 @@ function view() {
   const s = SENSORS[S.sensor];
   let sw = s.w, sh = s.h;
   if (S.portrait) [sw, sh] = [sh, sw];
-  const k = Math.min(W * 0.82 / sw, H * 0.82 / sh);      // pixels per mm of sensor
-  const fw = sw * k, fh = sh * k;
-  return { sw, sh, fw, fh, fx: (W - fw) / 2, fy: (H - fh) / 2, fpx: S.focal * k,
+  // A rotated frame shrinks a little so all four corners stay on screen.
+  const rr = (S.rot || 0) * D2R, cr = Math.abs(Math.cos(rr)), sr = Math.abs(Math.sin(rr));
+  const k = Math.min(W * 0.82 / (sw * cr + sh * sr), H * 0.82 / (sw * sr + sh * cr));      // pixels per mm of sensor
+  const fw = sw * k, fh = sh * k, cs = Math.cos(rr), sn = Math.sin(rr);
+  const at = (x, y) => [W / 2 + x * cs - y * sn, H / 2 + x * sn + y * cs];   // frame coordinates (from its centre) to screen
+  return { sw, sh, fw, fh, fx: (W - fw) / 2, fy: (H - fh) / 2, fpx: S.focal * k, rot: S.rot || 0, at,
+    corners: [at(-fw / 2, -fh / 2), at(fw / 2, -fh / 2), at(fw / 2, fh / 2), at(-fw / 2, fh / 2)], handle: at(fw / 2 + 4, -fh / 2 - 4),
     hfov: 2 * Math.atan(sw / 2 / S.focal) * R2D, vfov: 2 * Math.atan(sh / 2 / S.focal) * R2D,
     dfov: 2 * Math.atan(Math.hypot(sw, sh) / 2 / S.focal) * R2D };
 }
@@ -768,20 +773,35 @@ function drawCompass(c, P) {
   }
 }
 function drawFrame(c, V) {
+  const Q = V.corners;
   c.fillStyle = 'rgba(0,0,0,0.5)'; c.beginPath();
-  c.rect(0, 0, W, H); c.rect(V.fx, V.fy, V.fw, V.fh); c.fill('evenodd');
-  c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = 1; c.strokeRect(V.fx + 0.5, V.fy + 0.5, V.fw - 1, V.fh - 1);
+  c.rect(0, 0, W, H); c.moveTo(...Q[0]); for (const q of Q.slice(1)) c.lineTo(...q); c.closePath(); c.fill('evenodd');
+  c.save(); c.translate(W / 2, H / 2); c.rotate(V.rot * D2R);
+  const x0 = -V.fw / 2, y0 = -V.fh / 2;
+  c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = 1; c.strokeRect(x0 + 0.5, y0 + 0.5, V.fw - 1, V.fh - 1);
   c.strokeStyle = 'rgba(255,255,255,0.12)'; c.beginPath();
   for (let i = 1; i < 3; i++) {
-    c.moveTo(V.fx + V.fw * i / 3, V.fy); c.lineTo(V.fx + V.fw * i / 3, V.fy + V.fh);
-    c.moveTo(V.fx, V.fy + V.fh * i / 3); c.lineTo(V.fx + V.fw, V.fy + V.fh * i / 3);
+    c.moveTo(x0 + V.fw * i / 3, y0); c.lineTo(x0 + V.fw * i / 3, -y0);
+    c.moveTo(x0, y0 + V.fh * i / 3); c.lineTo(-x0, y0 + V.fh * i / 3);
   }
-  c.stroke();
+  c.stroke(); c.restore();
+  // The rotate handle on the top-right corner: drag it to turn the frame, double-tap it to straighten.
+  const [hx, hy] = V.handle, hr = IS_TOUCH ? 11 : 8;
+  c.fillStyle = FRAME_ROT ? 'rgba(59,111,224,0.95)' : 'rgba(12,17,30,0.8)'; c.strokeStyle = 'rgba(160,190,255,0.85)'; c.lineWidth = 1.2;
+  c.beginPath(); c.arc(hx, hy, hr, 0, 6.2832); c.fill(); c.stroke();
+  c.strokeStyle = '#dfe8ff'; c.lineWidth = 1.4; c.beginPath(); c.arc(hx, hy, hr * 0.5, -2.4, 1.9); c.stroke();
+  const ea = 1.9, ex = hx + hr * 0.5 * Math.cos(ea), ey = hy + hr * 0.5 * Math.sin(ea);
+  c.fillStyle = '#dfe8ff'; c.beginPath(); c.moveTo(ex + 3, ey - 1); c.lineTo(ex - 2.5, ey - 2.5); c.lineTo(ex - 0.5, ey + 3); c.fill();
+  if (V.rot) {
+    c.font = '11px Segoe UI'; c.textAlign = 'left'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,0.6)'; c.fillStyle = 'rgba(190,215,255,0.95)';
+    const t = `${V.rot > 0 ? '+' : ''}${(+V.rot).toFixed(1)}°`; c.strokeText(t, hx + hr + 4, hy + 4); c.fillText(t, hx + hr + 4, hy + 4);
+  }
   // The frame's field of view, on the frame itself.
   c.font = '12px Segoe UI'; c.textAlign = 'right'; c.textBaseline = 'bottom';
   c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,0.6)'; c.fillStyle = 'rgba(235,240,250,0.85)';
   const ft = `${fmtAng(V.hfov)} × ${fmtAng(V.vfov)}`;
-  c.strokeText(ft, V.fx + V.fw - 6, V.fy - 4); c.fillText(ft, V.fx + V.fw - 6, V.fy - 4);
+  const tx = Math.max(...V.corners.map(q => q[0])) - (V.rot ? 28 : 6), ty = Math.min(...V.corners.map(q => q[1])) - 4;
+  c.strokeText(ft, tx, ty); c.fillText(ft, tx, ty);
   c.textAlign = 'left'; c.textBaseline = 'alphabetic';
   const cx = W / 2, cy = H / 2;
   c.strokeStyle = 'rgba(255,255,255,0.4)'; c.beginPath(); c.moveTo(cx - 6, cy); c.lineTo(cx + 6, cy); c.moveTo(cx, cy - 6); c.lineTo(cx, cy + 6); c.stroke();
@@ -852,7 +872,7 @@ function updateHud(env, V) {
   $('hud').innerHTML =
     `<div class="hLine"><span><b>${localStr(env.date, true)}</b> <span class="hTz">(${tzLabel()})</span>` +
     `<span class="hMini"> · ${S.focal} mm · NPF ${fmtSec(npf)}</span></span><span class="hFold"></span></div><div class="hMore">` +
-    `${S.focal} mm · f/${S.aperture} · FOV ${fmtAng(V.hfov)} × ${fmtAng(V.vfov)} (diag ${fmtAng(V.dfov)})<br>` +
+    `${S.focal} mm · f/${S.aperture}${S.rot ? ` · frame turned ${(+S.rot).toFixed(1)}°` : ''} · FOV ${fmtAng(V.hfov)} × ${fmtAng(V.vfov)} (diag ${fmtAng(V.dfov)})<br>` +
     `Aim az ${S.az.toFixed(1)}° · tilt ${S.alt.toFixed(1)}° · screen shows ${fmtAng(2 * Math.atan(W / 2 / V.fpx) * R2D)} × ${fmtAng(2 * Math.atan(H / 2 / V.fpx) * R2D)}<br>` +
     `Max exposure for pinpoint stars: NPF ${fmtSec(npf)} · 500 rule ${fmtSec(r500)}</div>`;
   $('timeReadout').textContent = `${localStr(env.date, true)} (${tzLabel()})`;
@@ -1053,7 +1073,7 @@ function syncInputs() {
   $('date').value = S.date; $('tz').value = S.tz; $('time').value = S.minutes;
   $('tzNote').textContent = `${tzLabel()}: estimated from longitude when you move far. Set it by hand for daylight saving or odd zones.`;
   $('sensor').value = S.sensor; $('focal').value = S.focal; $('focalSlider').value = focalToSlider(S.focal);
-  $('portrait').checked = S.portrait; $('aperture').value = S.aperture; $('pitch').value = S.pitch;
+  $('portrait').checked = S.portrait; $('rot').value = S.rot || 0; $('rotSlider').value = S.rot || 0; $('aperture').value = S.aperture; $('pitch').value = S.pitch;
   $('az').value = +S.az.toFixed(4); $('alt').value = +S.alt.toFixed(4); $('azSlider').value = S.az; $('altSlider').value = S.alt;
   document.querySelectorAll('[data-show]').forEach(el => { el.checked = !!S.show[el.dataset.show]; });
   $('bortle').value = S.bortle; $('bortleVal').textContent = S.bortle; $('look').value = S.look;
@@ -1129,6 +1149,10 @@ $('nowBtn').onclick = () => {
 $('sensor').addEventListener('change', () => { S.sensor = $('sensor').value; S.pitch = SENSORS[S.sensor].pitch; syncInputs(); save(); requestRender(); });
 bindNum('focal', 'focal', () => { S.focal = clamp(S.focal, 4, 250000); $('focalSlider').value = focalToSlider(S.focal); });
 $('focalSlider').addEventListener('input', () => { S.focal = sliderToFocal(+$('focalSlider').value); $('focal').value = S.focal; save(); requestRender(true); });
+$('rot').addEventListener('change', () => { setRot(+$('rot').value || 0); save(); requestRender(); });
+$('rotSlider').addEventListener('input', () => { setRot(+$('rotSlider').value); });
+$('rotSlider').addEventListener('change', () => save());
+$('rotZero').addEventListener('click', () => { setRot(0); save(); requestRender(); });
 $('portrait').addEventListener('change', () => { S.portrait = $('portrait').checked; save(); requestRender(); });
 bindNum('aperture', 'aperture');
 bindNum('pitch', 'pitch');
@@ -1155,10 +1179,26 @@ let drag = null;
 function endDrag() { if (!drag) return; drag = null; wrap.classList.remove('dragging'); save(); requestRender(false); }
 wrap.addEventListener('dragstart', e => e.preventDefault());
 wrap.addEventListener('selectstart', e => e.preventDefault());
+let FRAME_ROT = null, FRAME_TAP = 0;
+const onHandle = (x, y) => lastView && lastView.handle && Math.hypot(x - lastView.handle[0], y - lastView.handle[1]) < (IS_TOUCH ? 24 : 13);
+function setRot(v) {
+  v = ((v + 180) % 360 + 360) % 360 - 180;
+  S.rot = +v.toFixed(1); if ($('rot')) { $('rot').value = S.rot; $('rotSlider').value = S.rot; }
+  requestRender(true);
+}
 wrap.addEventListener('pointerdown', e => {
   SKY_ANIM = null;
   if (e.button !== 0) return;
   e.preventDefault();                                  // no text selection or browser drag-and-drop
+  const [hx, hy] = skyXY(e);
+  if (onHandle(hx, hy)) {                              // turning the frame, not panning the sky
+    const now = performance.now();
+    if (now - FRAME_TAP < 350) { setRot(0); save(); FRAME_TAP = 0; return; }   // double-tap: straight again
+    FRAME_TAP = now;
+    FRAME_ROT = { a0: Math.atan2(hy - H / 2, hx - W / 2), r0: S.rot || 0 };
+    try { wrap.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    requestRender(true); return;
+  }
   drag = { x: e.clientX, y: e.clientY, az: S.az, alt: S.alt };
   wrap.classList.add('dragging');
   fineToken++;
@@ -1166,9 +1206,18 @@ wrap.addEventListener('pointerdown', e => {
 });
 const skyXY = e => { const b = wrap.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
 wrap.addEventListener('pointermove', e => {
+  if (FRAME_ROT) {
+    const [x, y] = skyXY(e), a = Math.atan2(y - H / 2, x - W / 2);
+    let v = FRAME_ROT.r0 + (a - FRAME_ROT.a0) * R2D;
+    v = ((v + 180) % 360 + 360) % 360 - 180;
+    for (const s of [0, 45, -45, 90, -90, 180, -180]) if (Math.abs(v - s) < 2.5) v = s;   // a gentle pull to the usual angles
+    setRot(v); return;
+  }
   if (!drag) {                                         // hovering: a hand and the target's name over a clickable target
     if (WHAT_MODE) { wrap.style.cursor = 'help'; wrap.title = 'Click anything to find out what it is'; return; }
-    const pt = skyXY(e), ph = planetAt(...pt), o = ph ? null : S.show.dso ? dsoAt(...pt) : null;
+    const pt = skyXY(e);
+    if (onHandle(...pt)) { wrap.style.cursor = 'grab'; wrap.title = 'Drag to rotate the frame · double-click to straighten'; return; }
+    const ph = planetAt(...pt), o = ph ? null : S.show.dso ? dsoAt(...pt) : null;
     wrap.style.cursor = ph || o ? 'pointer' : '';
     wrap.title = ph ? (ph.kind === 'moon' ? `${ph.name}, moon of ${ph.planet}: click for details` : `${ph.name}: click to fly out and orbit it`)
       : o ? `${o.name}: click to open its Wikipedia page` : 'Right-click anything to find out what it is';
@@ -1186,6 +1235,7 @@ wrap.addEventListener('pointermove', e => {
   requestRender(true);
 });
 wrap.addEventListener('pointerup', e => {
+  if (FRAME_ROT) { FRAME_ROT = null; save(); requestRender(false); return; }
   // A click (not a drag) takes you to what's under it; a right-click says what it is.
   const click = drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5;
   endDrag();
@@ -1224,7 +1274,7 @@ let WHAT_MODE = false;
 wrap.addEventListener('contextmenu', e => { e.preventDefault(); whatIs(...skyXY(e)); });
 for (const id of ['whatBtn', 'whatCard', 'sysBtn', 'menuBtn']) $(id).addEventListener('pointerdown', e => e.stopPropagation());
 $('menuBtn').addEventListener('click', () => toggleDrawer());
-addPinch(wrap, 0.0008, () => { drag = null; wrap.classList.remove('dragging'); }, () => { if (LENS_SNAP) lensGo(lensNearest(S.focal)); });
+addPinch(wrap, 0.0008, () => { drag = null; FRAME_ROT = null; wrap.classList.remove('dragging'); }, () => { if (LENS_SNAP) lensGo(lensNearest(S.focal)); });
 
 // The info box folds to one line when tapped, and stays the way you left it.
 $('hud').classList.toggle('mini', localStorage.getItem('nsp.hudMini') === '1');
