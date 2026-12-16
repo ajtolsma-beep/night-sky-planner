@@ -136,6 +136,73 @@ function spHome(t) {
   return [0, 1, 2].map(i => Math.cos(la) * (Math.cos(lo) * F.X[i] + Math.sin(lo) * F.Y[i]) + Math.sin(la) * F.pole[i]);
 }
 
+// Mars rovers: their latest reported spot (NASA's mission maps) and their newest raw pictures, both read straight
+// from mars.nasa.gov, which lets any page read them. The numbers here are only a fallback until the maps answer.
+const SP_ROVERS = [
+  { name: 'Perseverance', key: 'M20', where: 'Jezero crater', lat: 18.4356, lon: 77.2327, col: '#ffc04d' },
+  { name: 'Curiosity', key: 'MSL', where: 'Gale crater', lat: -4.8280, lon: 137.3892, col: '#7fd1ff' },
+];
+let SP_ROVERS_ASKED = false;
+function spRoversLoad() {
+  if (SP_ROVERS_ASKED) return; SP_ROVERS_ASKED = true;
+  for (const r of SP_ROVERS) {
+    fetch(`https://mars.nasa.gov/mmgis-maps/${r.key}/Layers/json/${r.key}_waypoints_current.json`).then(x => x.json()).then(j => {
+      const p = j.features[j.features.length - 1].properties;
+      if (isFinite(p.lat) && isFinite(p.lon)) { r.lat = p.lat; r.lon = p.lon; }
+      r.sol = p.sol; r.km = p.dist_km || (p.dist_total_m ? p.dist_total_m / 1000 : null);
+      if (SP.on) spDraw(true);
+    }).catch(() => {});
+  }
+}
+// A rover's spot on Mars (unit vector, EQJ), in the frame the Mars map is drawn in.
+function spRoverDir(r, t) {
+  const F = spFrame('Mars', t), la = r.lat * D2R, lo = r.lon * D2R;
+  return [0, 1, 2].map(i => Math.cos(la) * (Math.cos(lo) * F.X[i] + Math.sin(lo) * F.Y[i]) + Math.sin(la) * F.pole[i]);
+}
+// The newest raw pictures (a couple of dozen, newest first), as {src, big, cam, when, sol, link}.
+async function spRoverPics(r) {
+  if (r.pics) return r.pics;
+  let pics = [];
+  if (r.key === 'M20') {
+    const j = await (await fetch('https://mars.nasa.gov/rss/api/?feed=raw_images&category=mars2020&feedtype=json&num=30&page=0&order=sol+desc')).json();
+    pics = j.images.filter(i => i.sample_type !== 'Thumbnail' && i.image_files).map(i => ({
+      src: i.image_files.medium || i.image_files.small, big: i.image_files.full_res || i.image_files.large,
+      cam: (i.title || '').replace(/^.*?:\s*/, ''), when: i.date_taken_utc, sol: i.sol, link: i.link }));
+  } else {
+    const j = await (await fetch('https://mars.nasa.gov/api/v1/raw_image_items/?order=sol%20desc,date_taken%20desc&per_page=30&page=0&condition_1=msl:mission')).json();
+    pics = j.items.filter(i => !i.is_thumbnail).map(i => ({ src: i.https_url || i.url, big: i.https_url || i.url,
+      cam: (i.title || '').replace(/^.*?:\s*/, ''), when: i.date_taken, sol: i.sol, link: 'https://mars.nasa.gov' + i.link }));
+  }
+  pics.sort((a, b) => String(b.when).localeCompare(String(a.when)));
+  return (r.pics = pics);
+}
+// The rover card: its newest picture, with arrows back through the recent ones.
+async function spRoverCard(name) {
+  const r = SP_ROVERS.find(o => o.name === name); if (!r) return;
+  let card = document.getElementById('spRover');
+  if (!card) { card = document.createElement('div'); card.id = 'spRover'; document.getElementById('spWrap').appendChild(card); }
+  card.style.display = 'block'; card.dataset.rover = name; r.at = r.at || 0;
+  const head = `<button class="spRoverX" title="Close">×</button><b style="color:${r.col}">${name}</b> · ${r.where}` +
+    (r.km ? `<br><span class="spRoverSub">${r.km.toFixed(1)} km driven${r.sol ? ' · position from sol ' + r.sol : ''}</span>` : '');
+  card.innerHTML = head + '<div class="spRoverPic">Loading its newest picture…</div>';
+  card.querySelector('.spRoverX').onclick = () => { card.style.display = 'none'; };
+  let pics;
+  try { pics = await spRoverPics(r); } catch (e) { pics = null; }
+  if (card.dataset.rover !== name) return;
+  if (!pics || !pics.length) { card.querySelector('.spRoverPic').textContent = "Couldn't reach NASA's raw image feed just now."; return; }
+  const show = () => {
+    const p = pics[r.at], d = new Date(/Z$/.test(p.when) ? p.when : p.when + 'Z');
+    card.querySelector('.spRoverPic').innerHTML =
+      `<a href="${p.big}" target="_blank" rel="noopener"><img src="${p.src}" alt="${esc(p.cam)}"></a>` +
+      `<div class="spRoverNav"><button data-d="1" ${r.at >= pics.length - 1 ? 'disabled' : ''}>‹ older</button>` +
+      `<span>${r.at === 0 ? 'Newest' : r.at + 1 + ' of ' + pics.length}</span><button data-d="-1" ${r.at === 0 ? 'disabled' : ''}>newer ›</button></div>` +
+      `<div class="spRoverSub">${esc(p.cam)}<br>Sol ${p.sol} · ${isNaN(d) ? '' : d.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}` +
+      ` · <a href="${p.link}" target="_blank" rel="noopener">NASA page</a></div>`;
+    for (const b of card.querySelectorAll('.spRoverNav button')) b.onclick = () => { r.at = clamp(r.at + +b.dataset.d, 0, pics.length - 1); show(); };
+  };
+  show();
+}
+
 function spBuild() {
   const wrap = document.getElementById('skyWrap');
   const box = document.createElement('div'); box.id = 'spWrap';
@@ -191,7 +258,8 @@ function spBuild() {
     const moved = SP.drag[4]; SP.drag = null;
     if (!moved) {
       const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, h = spHit(x, y), tip = document.getElementById('spTip');
-      if (h && h.nofly) {                                // a planet's moon: show its card (there's no hover on a phone)
+      if (h && h.rover) { tip.style.display = 'none'; spRoverCard(h.rover); }
+      else if (h && h.nofly) {                                // a planet's moon: show its card (there's no hover on a phone)
         tip.style.display = 'block'; tip.style.left = Math.min(x + 14, r.width - 230) + 'px'; tip.style.top = y + 10 + 'px'; tip.innerHTML = h.html;
       } else if (h) spFlyTo(h.name);
       else if (e.pointerType === 'touch') tip.style.display = 'none';
@@ -714,6 +782,19 @@ function spDraw(full) {
         c.beginPath(); c.arc(sp[0], sp[1], 4, 0, 6.2832); c.fill();
         c.beginPath(); c.arc(sp[0], sp[1], 9, 0, 6.2832); c.stroke();
         labels.push([sp[0] + 12, sp[1] + 4, 'You', '#ffb3b3']);
+      }
+    }
+    if (n === 'Mars' && rp > 14) {                      // the rovers' flags
+      spRoversLoad();
+      for (const r of SP_ROVERS) {
+        const H = spRoverDir(r, SP.t), G = spAdd(P, H, B.R * 1.002), sp = proj(G);
+        if (!sp || spDot(H, spSub(C, G)) <= 0) continue;
+        c.strokeStyle = '#e8ecf4'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(sp[0], sp[1]); c.lineTo(sp[0], sp[1] - 18); c.stroke();
+        c.fillStyle = r.col; c.beginPath(); c.moveTo(sp[0], sp[1] - 18); c.lineTo(sp[0] + 11, sp[1] - 14); c.lineTo(sp[0], sp[1] - 10); c.fill();
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(sp[0], sp[1], 2, 0, 6.2832); c.fill();
+        labels.push([sp[0] + 14, sp[1] - 10, r.name, r.col]);
+        SP.hits.push({ name: r.name, nofly: true, rover: r.name, x: sp[0] + 4, y: sp[1] - 10, r: 14, z: sp[2] - 1, lz: sp[2],
+          html: `<b>${r.name}</b><br>${r.where}<br><i>${IS_TOUCH ? 'tap' : 'click'} for its newest picture</i>` });
       }
     }
     if (rp >= 2.5) discs.push([s[0], s[1], rp, s[2]]);
