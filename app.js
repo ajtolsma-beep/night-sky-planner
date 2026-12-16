@@ -35,6 +35,7 @@ function todayISO() {
 const S = {
   lat: 36.0596, lon: -112.1093, eye: 1.6, groundElev: null,
   date: todayISO(), tz: -7, minutes: 600,          // minutes after local noon (600 = 22:00)
+  zone: '', tzAuto: true,                          // the spot's real time zone (IANA name); tz follows it, daylight saving included
   sensor: 'ff', focal: 24, portrait: false, rot: 0,   // rot: frame rotation, degrees clockwise
   aperture: 2.8, pitch: 5.9,
   az: 180, alt: 15, bortle: 3, look: 'photo', night: 0.08,   // night: planets' dark-side brightness (0-1)
@@ -44,7 +45,7 @@ const S = {
 (function loadSaved() {
   try {
     const s = JSON.parse(localStorage.getItem('nightsky.state') || '{}');
-    for (const k of ['lat', 'lon', 'eye', 'tz', 'sensor', 'focal', 'portrait', 'rot', 'aperture', 'pitch', 'az', 'alt', 'bortle', 'look', 'night']) if (k in s) S[k] = s[k];
+    for (const k of ['lat', 'lon', 'eye', 'tz', 'zone', 'tzAuto', 'sensor', 'focal', 'portrait', 'rot', 'aperture', 'pitch', 'az', 'alt', 'bortle', 'look', 'night']) if (k in s) S[k] = s[k];
     if (s.show) Object.assign(S.show, s.show);
     if (!SENSORS[S.sensor]) S.sensor = 'ff';
   } catch (e) { /* ignore */ }
@@ -53,15 +54,17 @@ const S = {
 (function fromAddress() {
   const q = new URLSearchParams(location.search); if (!q.has('lat') && !q.has('date')) return;
   for (const k of ['lat', 'lon', 'tz', 'az', 'alt', 'focal', 'bortle', 'rot']) if (q.has(k) && !isNaN(+q.get(k))) S[k] = +q.get(k);
+  if (q.has('tz')) S.tzAuto = false; else S.zone = '';
   if (/^\d{4}-\d{2}-\d{2}$/.test(q.get('date') || '')) S.date = q.get('date');
   const t = /^(\d{1,2}):(\d{2})$/.exec(q.get('time') || '');
   if (t) S.minutes = ((+t[1] * 60 + +t[2] - 720) % 1440 + 1440) % 1440;
   if (q.has('portrait')) S.portrait = q.get('portrait') === '1';
   S.shotFromAddress = true;
 })();
+applyZone();   // the spot's zone and its offset for the chosen night (runs again whenever the spot or the night changes)
 function save() {
-  const { lat, lon, eye, tz, sensor, focal, portrait, rot, aperture, pitch, az, alt, bortle, look, show, night } = S;
-  localStorage.setItem('nightsky.state', JSON.stringify({ lat, lon, eye, tz, sensor, focal, portrait, rot, aperture, pitch, az, alt, bortle, look, show, night }));
+  const { lat, lon, eye, tz, zone, tzAuto, sensor, focal, portrait, rot, aperture, pitch, az, alt, bortle, look, show, night } = S;
+  localStorage.setItem('nightsky.state', JSON.stringify({ lat, lon, eye, tz, zone, tzAuto, sensor, focal, portrait, rot, aperture, pitch, az, alt, bortle, look, show, night }));
 }
 
 // ---------------------------------------------------------------- time
@@ -81,6 +84,44 @@ function localStr(date, withDay) {
 function tzLabel() {
   const a = Math.abs(S.tz), h = Math.floor(a), m = Math.round((a - h) * 60);
   return `UTC${S.tz >= 0 ? '+' : '−'}${h}${m ? ':' + String(m).padStart(2, '0') : ''}`;
+}
+// Real time zones: the spot's zone comes from tz-lookup (offline, lib/tz.js); its offset for the night (at 20:00, so
+// daylight saving and half-hour zones are right) comes from the browser's own time-zone tables. Without either, the
+// offset is estimated from longitude. A UTC offset typed by hand turns this off until the zone button turns it back on.
+function zoneOffset(zone, ms) {
+  try {
+    const p = new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' })
+      .formatToParts(new Date(ms)).reduce((o, x) => (o[x.type] = +x.value, o), {});
+    return Math.round((Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute) - Math.floor(ms / 60000) * 60000) / 900000) / 4;
+  } catch (e) { return null; }
+}
+function zoneFor(lat, lon) { try { return typeof tzlookup === 'function' ? tzlookup(lat, lon) : ''; } catch (e) { return ''; } }
+function applyZone() {
+  if (!S.tzAuto) return;
+  if (!S.zone) S.zone = zoneFor(S.lat, S.lon);
+  const [y, m, d] = S.date.split('-').map(Number);
+  let o = S.zone ? null : Math.round(S.lon / 15);
+  if (S.zone) { o = S.tz; for (let k = 0; k < 2; k++) { const v = zoneOffset(S.zone, Date.UTC(y, m - 1, d, 20) - o * 3600000); if (v == null) { o = Math.round(S.lon / 15); break; } o = v; } }
+  S.tz = o;
+}
+// Put the planner on a moment (UTC): the night's date and the clock time, in the spot's zone for that night.
+function setMoment(date) {
+  for (let k = 0; k < 2; k++) {
+    const L = new Date(date.getTime() + S.tz * 3600000), h = L.getUTCHours(), mi = L.getUTCMinutes();
+    S.date = new Date(Date.UTC(L.getUTCFullYear(), L.getUTCMonth(), L.getUTCDate() - (h < 12 ? 1 : 0))).toISOString().slice(0, 10);
+    S.minutes = ((h * 60 + mi - 720) % 1440 + 1440) % 1440;
+    applyZone();
+  }
+}
+function tzNoteHtml() {
+  if (!S.tzAuto) return `${tzLabel()}, set by hand. <button type="button" class="tzAuto">Use the spot's time zone</button>`;
+  if (!S.zone) return `${tzLabel()}: estimated from longitude.`;
+  const [y, m, d] = S.date.split('-').map(Number), base = Date.UTC(y, m - 1, d, 12) - S.tz * 3600000;
+  const jan = zoneOffset(S.zone, Date.UTC(y, 0, 15)), jul = zoneOffset(S.zone, Date.UTC(y, 6, 15));
+  const dst = jan !== jul && S.tz === Math.max(jan, jul);
+  const morn = zoneOffset(S.zone, base + 20 * 3600000);   // 08:00 next morning
+  return `${tzLabel()} · ${S.zone.replace(/_/g, ' ')}${dst ? ', daylight saving' : ''}. From the camera's spot; type an offset to set it by hand.` +
+    (morn != null && morn !== S.tz ? ` Clocks change tonight: times after the change are shown in ${tzLabel()}.` : '');
 }
 const observer = () => new A.Observer(S.lat, S.lon, (S.groundElev ?? 0) + S.eye);
 
@@ -1292,14 +1333,12 @@ function updateMapOverlay(env, V) {
   ray(env.moon, moonLine); ray(env.gc, gcLine); ray(env.sun, sunLine);
 }
 function placeCamera(lat, lon) {
-  const oldZone = Math.round(S.lon / 15), moment = currentDate();
+  const oldTz = S.tz, moment = currentDate();
   S.lat = +lat.toFixed(6); S.lon = +(((lon + 540) % 360) - 180).toFixed(6);
-  if (Math.round(S.lon / 15) !== oldZone) {
-    S.tz = Math.round(S.lon / 15);
-    // After a jump to an event (an eclipse), moving keeps the same moment, shown in the new zone's clock. Otherwise
-    // the clock time stays (tonight at 22:00 is still 22:00 wherever you plan it).
-    if (PIN_MOMENT && typeof eclSetTime === 'function') eclSetTime(moment);
-  }
+  if (S.tzAuto) { S.zone = zoneFor(S.lat, S.lon); applyZone(); }
+  // After a jump to an event (an eclipse), moving keeps the same moment, shown in the new zone's clock. Otherwise
+  // the clock time stays (tonight at 22:00 is still 22:00 wherever you plan it).
+  if (PIN_MOMENT && S.tz !== oldTz) setMoment(moment);
   marker.setLatLng([S.lat, S.lon]);
   S.horizon = null; S.groundElev = null; BLD.hor = null; BLD.feats = []; BLD.note = ''; drawBldMap();
   $('terrainInfo').textContent = 'Terrain: loading…';
@@ -1337,7 +1376,7 @@ function syncInputs() {
   $('lat').value = S.lat; $('lon').value = S.lon; $('eye').value = S.eye;
   $('date').value = S.date; $('tz').value = S.tz; $('time').value = S.minutes;
   if (typeof cloudLine === "function") cloudLine();
-  $('tzNote').textContent = `${tzLabel()}: estimated from longitude when you move far. Set it by hand for daylight saving or odd zones.`;
+  $('tzNote').innerHTML = tzNoteHtml();
   $('sensor').value = S.sensor; $('focal').value = S.focal; $('focalSlider').value = focalToSlider(S.focal);
   $('portrait').checked = S.portrait; $('rot').value = S.rot || 0; $('rotSlider').value = S.rot || 0; $('aperture').value = S.aperture; $('pitch').value = S.pitch;
   $('az').value = +S.az.toFixed(4); $('alt').value = +S.alt.toFixed(4); $('azSlider').value = S.az; $('altSlider').value = S.alt;
@@ -1369,8 +1408,14 @@ for (const f of LENS_PRESETS) { const b = document.createElement('button'); b.te
 $('lat').addEventListener('change', () => { const v = +$('lat').value; if (!isNaN(v)) { placeCamera(v, S.lon); map.panTo([S.lat, S.lon]); } });
 $('lon').addEventListener('change', () => { const v = +$('lon').value; if (!isNaN(v)) { placeCamera(S.lat, v); map.panTo([S.lat, S.lon]); } });
 $('eye').addEventListener('change', () => { const v = +$('eye').value; if (!isNaN(v)) { S.eye = v; save(); computeHorizon(); } });
-$('date').addEventListener('change', () => { if ($('date').value) { PIN_MOMENT = false; S.date = $('date').value; needNight = true; requestRender(); } });
-bindNum('tz', 'tz', () => { needNight = true; syncInputs(); });
+$('date').addEventListener('change', () => { if ($('date').value) { PIN_MOMENT = false; S.date = $('date').value; applyZone(); needNight = true; syncInputs(); save(); requestRender(); } });
+bindNum('tz', 'tz', () => { S.tzAuto = false; needNight = true; $('tzNote').innerHTML = tzNoteHtml(); });
+$('tzNote').addEventListener('click', e => {
+  if (!e.target.closest('.tzAuto')) return;
+  const mo = currentDate(); S.tzAuto = true; S.zone = zoneFor(S.lat, S.lon); applyZone();
+  if (PIN_MOMENT) setMoment(mo);
+  needNight = true; syncInputs(); save(); requestRender();
+});
 $('time').addEventListener('input', () => { S.minutes = +$('time').value; requestRender(true); });
 // Move the planner's clock forward, rolling into the next night at noon.
 function advanceMinutes(m) {
@@ -1378,6 +1423,7 @@ function advanceMinutes(m) {
   if (S.minutes >= 1440) {
     const d = new Date(S.date + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + Math.floor(S.minutes / 1440));
     S.date = d.toISOString().slice(0, 10); S.minutes %= 1440; needNight = true; $('date').value = S.date;
+    if (S.tzAuto) { const mo = currentDate(); applyZone(); S.minutes = Math.round((mo - noonUTCms()) / 60000); }
   }
 }
 // Play: time runs forward at the chosen speed (sim minutes per real second), rolling into the next night at noon.
@@ -1406,10 +1452,7 @@ document.addEventListener('keydown', e => {
   e.preventDefault(); playSet(!PLAY.on);
 });
 $('nowBtn').onclick = () => { PIN_MOMENT = false;
-  const local = new Date(Date.now() + S.tz * 3600000);
-  if (local.getUTCHours() < 12) local.setUTCDate(local.getUTCDate() - 1);
-  S.date = local.toISOString().slice(0, 10);
-  S.minutes = Math.round((Date.now() - noonUTCms()) / 60000);
+  setMoment(new Date());
   needNight = true; syncInputs(); requestRender();
 };
 $('sensor').addEventListener('change', () => { S.sensor = $('sensor').value; S.pitch = SENSORS[S.sensor].pitch; syncInputs(); save(); requestRender(); });

@@ -43,6 +43,7 @@ function eclNear(lat, lon) {
 
 // Put the planner's date and time on a moment (UTC), in the current time zone.
 function eclSetTime(date) {
+  if (typeof setMoment === 'function') return setMoment(date);
   const L = new Date(date.getTime() + S.tz * 3600000), h = L.getUTCHours(), m = L.getUTCMinutes();
   const day = new Date(Date.UTC(L.getUTCFullYear(), L.getUTCMonth(), L.getUTCDate() - (h < 12 ? 1 : 0)));
   S.date = day.toISOString().slice(0, 10);
