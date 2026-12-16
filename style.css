@@ -302,3 +302,12 @@ body.phone #lensBar button { min-height: 0; padding: 8px 10px; font-size: 13.5px
 body.phone #lensBar { display: flex; }
 body.phone #lensBar button { flex: 1 1 0; min-width: 0; padding: 8px 0; font-size: 13px; }
 #spBar .spCraftT + .spCraftT { margin-left: 0; }
+/* Viewfinder */
+#vfBtn { display: none !important; }
+body.phone #vfBtn, body.touch #vfBtn { display: inline-flex !important; }
+#vfBtn.on { background: rgba(59,111,224,0.9) !important; border-color: rgba(160,190,255,0.8) !important; color: #fff; }
+#vfBtn.on .ic { color: #fff; }
+#vfNote { position: absolute; left: 50%; top: 38%; transform: translateX(-50%); z-index: 6; max-width: 80%; display: none; pointer-events: auto;
+  padding: 6px 12px; border-radius: 999px; font-size: 12px; color: #dfe8ff; background: rgba(12,17,30,0.8); border: 1px solid rgba(160,190,255,0.35); text-align: center; }
+body.vf #vfNote:not(:empty) { display: block; }
+body.vf #vfNote.gone { display: none; }

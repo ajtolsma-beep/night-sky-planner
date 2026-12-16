@@ -954,7 +954,47 @@ function computeNight() {
     `<div><span class="k">Sun</span> sets ${localStr(ev.sunset)} · civil ${localStr(ev.civil)} · nautical ${localStr(ev.naut)} · dark ${localStr(ev.astro)} → ${localStr(ev.astroEnd)} · rises ${localStr(ev.sunrise)}</div>` +
     `<div><span class="k">Moon</span> ${Math.round(N.moonFrac * 100)}% ${phaseName(N.phase)} · rises ${localStr(ev.moonrise)} · sets ${localStr(ev.moonset)}</div>` +
     `<div><span class="k">Dark sky (no Sun, no Moon)</span> ${fmtR(darkR)}</div>` +
-    `<div><span class="k">Milky Way core clear of the skyline in dark sky</span> ${fmtR(coreR)}${bestTxt}</div>`;
+    `<div><span class="k">Milky Way core clear of the skyline in dark sky</span> ${fmtR(coreR)}${bestTxt}</div>` +
+    `<div id="cloudLine"></div>`;
+  cloudLine(); cloudEnsure();
+}
+
+// ---------------------------------------------------------------- cloud forecast (Open-Meteo, free, no key; 16 days ahead)
+const CLOUD = { key: '', at: 0, t0: 0, total: null, low: null, mid: null, high: null, busy: false, err: false };
+function cloudEnsure() {
+  const key = S.lat.toFixed(2) + ',' + S.lon.toFixed(2);
+  if (CLOUD.busy || (CLOUD.key === key && Date.now() - CLOUD.at < 3600000)) return;
+  CLOUD.busy = true;
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${S.lat.toFixed(3)}&longitude=${S.lon.toFixed(3)}` +
+    '&hourly=cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high&timezone=GMT&past_days=1&forecast_days=16';
+  fetch(url).then(r => r.json()).then(d => {
+    const h = d.hourly; if (!h || !h.time) throw new Error('no data');
+    Object.assign(CLOUD, { key, at: Date.now(), t0: Date.parse(h.time[0] + 'Z'), total: h.cloud_cover, low: h.cloud_cover_low, mid: h.cloud_cover_mid, high: h.cloud_cover_high, err: false });
+  }).catch(() => { CLOUD.err = true; CLOUD.key = key; CLOUD.at = Date.now() - 3300000; })   // try again in 5 minutes
+    .finally(() => { CLOUD.busy = false; cloudLine(); drawTimeline(); });
+}
+// Cloud cover (0-100) at a time, or null outside the forecast.
+function cloudAt(ms, arr = CLOUD.total) {
+  if (!arr || CLOUD.key !== S.lat.toFixed(2) + ',' + S.lon.toFixed(2)) return null;
+  const f = (ms - CLOUD.t0) / 3600000, i = Math.floor(f);
+  if (i < 0 || i + 1 >= arr.length || arr[i] == null || arr[i + 1] == null) return null;
+  return arr[i] + (arr[i + 1] - arr[i]) * (f - i);
+}
+function cloudLine() {
+  const el = $('cloudLine'); if (!el || !NIGHT) return;
+  const t0 = noonUTCms(), N = NIGHT, pick = [];
+  for (let i = 0; i < NS; i++) if (N.dark[i] || N.sun[i] < -12) pick.push(t0 + i * STEP_MIN * 60000);
+  const avg = arr => { let s = 0, n = 0; for (const t of pick) { const v = cloudAt(t, arr); if (v != null) { s += v; n++; } } return n ? s / n : null; };
+  const tot = avg(CLOUD.total);
+  let txt;
+  if (tot == null) txt = CLOUD.busy ? 'loading the forecast…' : CLOUD.err ? 'forecast unavailable (offline?)' : 'no forecast for this night (it covers the next 16 days)';
+  else {
+    const word = tot < 10 ? 'clear' : tot < 30 ? 'mostly clear' : tot < 60 ? 'partly cloudy' : tot < 85 ? 'mostly cloudy' : 'overcast';
+    txt = `<b>${word}</b>, ${Math.round(tot)}% through the dark hours (low ${Math.round(avg(CLOUD.low))}% · mid ${Math.round(avg(CLOUD.mid))}% · high ${Math.round(avg(CLOUD.high))}%)`;
+    const now = cloudAt(currentDate().getTime());
+    if (now != null) txt += ` · ${Math.round(now)}% at the timeline's time`;
+  }
+  el.innerHTML = `<span class="k">Clouds</span> ${txt}`;
 }
 
 const tl = $('timeline'), tctx = tl.getContext('2d');
@@ -971,6 +1011,14 @@ function drawTimeline() {
     if (N.moon[i] > 0) { c.fillStyle = `rgba(235,225,180,${0.15 + 0.6 * N.moonFrac})`; c.fillRect(x(i), top, x(i + 1) - x(i) + 1, 6); }
     if (N.dark[i]) { c.fillStyle = N.gcClear[i] ? '#e0b45a' : '#2f8f7a'; c.fillRect(x(i), bot - 5, x(i + 1) - x(i) + 1, 5); }
   }
+  // Forecast cloud cover: a grey veil over the hours, darker grey for more cloud, and a strip under the Moon's.
+  const t0 = noonUTCms();
+  for (let i = 0; i < NS - 1; i++) {
+    const cc = cloudAt(t0 + i * STEP_MIN * 60000); if (cc == null) continue;
+    const k = cc / 100, xi = x(i), wi = x(i + 1) - xi + 1;
+    c.fillStyle = `rgba(150,160,180,${0.32 * k})`; c.fillRect(xi, top + 6, wi, bot - top - 11);
+    c.fillStyle = `rgba(215,222,235,${0.15 + 0.75 * k})`; c.fillRect(xi, top + 7, wi, 5);
+  }
   c.strokeStyle = '#ffcf80'; c.lineWidth = 1.5; c.beginPath();
   let pen = false;
   for (let i = 0; i < NS; i++) {
@@ -983,7 +1031,7 @@ function drawTimeline() {
   c.font = '11px Segoe UI'; c.textAlign = 'center'; c.fillStyle = '#8a93a8';
   for (let m = 0; m <= 1440; m += 120) { const t = (12 + m / 60) % 24; c.fillText(String(t).padStart(2, '0') + ':00', m / 1440 * w, h - 3); }
   c.textAlign = 'left'; c.fillStyle = '#8a93a8';
-  c.fillText('Top strip: Moon up · line: Galactic Center altitude · bottom: dark sky (teal), core in dark sky (gold)', 6, 11);
+  c.fillText('Top: Moon up, then clouds (brighter = cloudier) · line: Galactic Center altitude · bottom: dark sky (teal), core in dark sky (gold)', 6, 11);
   const cx = S.minutes / 1440 * w;
   c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.moveTo(cx, top - 2); c.lineTo(cx, bot + 2); c.stroke();
 }
@@ -1069,6 +1117,7 @@ const sliderToFocal = v => Math.round(8 * Math.pow(1250, v / 1000));
 function syncInputs() {
   $('lat').value = S.lat; $('lon').value = S.lon; $('eye').value = S.eye;
   $('date').value = S.date; $('tz').value = S.tz; $('time').value = S.minutes;
+  if (typeof cloudLine === "function") cloudLine();
   $('tzNote').textContent = `${tzLabel()}: estimated from longitude when you move far. Set it by hand for daylight saving or odd zones.`;
   $('sensor').value = S.sensor; $('focal').value = S.focal; $('focalSlider').value = focalToSlider(S.focal);
   $('portrait').checked = S.portrait; $('rot').value = S.rot || 0; $('rotSlider').value = S.rot || 0; $('aperture').value = S.aperture; $('pitch').value = S.pitch;
@@ -1212,6 +1261,12 @@ wrap.addEventListener('pointermove', e => {
   // Shift held: a fine drag at a fifth of the speed, from where the pointer is now.
   if (e.shiftKey !== !!drag.fine) { drag = { x: e.clientX, y: e.clientY, az: S.az, alt: S.alt, fine: e.shiftKey }; return; }
   const k = R2D / lastView.fpx * (drag.fine ? 0.2 : 1);
+  if (VF.on) {                                         // viewfinder: a drag lines the view up with the real sky
+    if (!drag.vf) drag.vf = { az: VF.offAz, alt: VF.offAlt, x: e.clientX, y: e.clientY };
+    VF.offAz = drag.vf.az - (e.clientX - drag.vf.x) * k / Math.max(0.2, Math.cos(S.alt * D2R));
+    VF.offAlt = clamp(drag.vf.alt + (e.clientY - drag.vf.y) * k, -20, 20);
+    vfApply(); return;
+  }
   S.az = ((drag.az - (e.clientX - drag.x) * k / Math.max(0.2, Math.cos(S.alt * D2R)) + 360) % 360);
   S.alt = clamp(drag.alt + (e.clientY - drag.y) * k, -30, 90);
   S.az = +S.az.toFixed(6); S.alt = +S.alt.toFixed(6);     // fine enough for 50,000 mm (0.004")
@@ -1224,7 +1279,7 @@ wrap.addEventListener('pointerup', e => {
   endDrag();
   if (!click) return;
   const pt = skyXY(e);
-  if (WHAT_MODE) { whatIs(...pt); return; }
+  if (WHAT_MODE || VF.on) { whatIs(...pt); return; }   // in the viewfinder a tap names things; it doesn't move the view
   goToAt(...pt);
 });
 // What's under the cursor, nearest first: a planet or moon, the Moon or Sun, a deep-sky target, then a star.
@@ -1262,7 +1317,7 @@ addPinch(wrap, 0.0008, () => { drag = null; wrap.classList.remove('dragging'); F
   () => { const zoomed = FRAME_ROT && Math.abs(Math.log(S.focal / FRAME_ROT.f0)) > 0.01; if (FRAME_ROT && FRAME_ROT.on) save(); FRAME_ROT = null;
     if (LENS_SNAP && zoomed) lensGo(lensNearest(S.focal)); },
   da => {
-    const T = FRAME_ROT; if (!T) return;
+    const T = FRAME_ROT; if (!T || VF.on) return;
     T.acc += da; if (!T.on && Math.abs(T.acc) < 6) return;
     if (!T.on) { T.on = true; da = T.acc; }
     T.raw += da;
@@ -1547,3 +1602,75 @@ function setNight(v) {
 }
 document.addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('nightSlider')) setNight(e.target.value / 100); });
 setTimeout(() => setNight(S.night), 0);
+
+// ---------------------------------------------------------------- viewfinder: the view follows where the phone points
+// The back camera looks along the phone's -z axis; its screen's up sets the frame's rotation.
+// Compasses read magnetic north (and drift), so a one-finger drag nudges the aim to line up with the real sky; it's remembered.
+// A short hint over the sky that fades after a few seconds.
+let VF_SAY = 0;
+function vfSay(t) { const n = $('vfNote'); n.textContent = t; n.classList.remove('gone'); clearTimeout(VF_SAY); if (t) VF_SAY = setTimeout(() => n.classList.add('gone'), 6000); }
+const VF = { on: false, raw: null, az: null, alt: null, roll: null, offAz: +(localStorage.getItem('nsp.vfAz') || 0), offAlt: +(localStorage.getItem('nsp.vfAlt') || 0), lock: null, ev: '' };
+function vfOrient(e) {
+  if (!VF.on || e.alpha == null) return;
+  let al = e.alpha;
+  if (e.webkitCompassHeading != null) al = 360 - e.webkitCompassHeading;          // iPhone: a true compass heading
+  else if (VF.ev === 'deviceorientation' && !e.absolute) { if (!VF.warned) { VF.warned = true; vfSay('This phone gives no compass heading: drag to line up the view.'); } }
+  const a = al * D2R, b = e.beta * D2R, g = e.gamma * D2R;
+  const cA = Math.cos(a), sA = Math.sin(a), cB = Math.cos(b), sB = Math.sin(b), cG = Math.cos(g), sG = Math.sin(g);
+  // Rotation matrix columns (device x, y, z in east-north-up), W3C order Z-X'-Y''.
+  const X = [cA * cG - sA * sB * sG, cG * sA + cA * sB * sG, -cB * sG], Y = [-cB * sA, cA * cB, sB], Z = [cA * sG + cG * sA * sB, sA * sG - cA * cG * sB, cB * cG];
+  const d = [-Z[0], -Z[1], -Z[2]];                                                   // where the back camera points
+  const sa = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * D2R;
+  const up = [X[0] * Math.sin(sa) + Y[0] * Math.cos(sa), X[1] * Math.sin(sa) + Y[1] * Math.cos(sa), X[2] * Math.sin(sa) + Y[2] * Math.cos(sa)];
+  const az = (Math.atan2(d[0], d[1]) * R2D + 360) % 360, alt = Math.asin(clamp(d[2], -1, 1)) * R2D;
+  // Frame rotation: the screen's up against the sky's up and right at that aim.
+  const s1 = Math.sin(az * D2R), c1 = Math.cos(az * D2R), s2 = Math.sin(alt * D2R), c2 = Math.cos(alt * D2R);
+  const u = [-s1 * s2, -c1 * s2, c2], r = [c1, -s1, 0];
+  const roll = Math.atan2(up[0] * r[0] + up[1] * r[1], up[0] * u[0] + up[1] * u[1] + up[2] * u[2]) * R2D;
+  // Smooth the shake out (angles wrap, so blend the differences).
+  const mix = (o, n, k) => o == null ? n : o + (((n - o + 540) % 360) - 180) * k;
+  VF.az = mix(VF.az, az, 0.25); VF.alt = VF.alt == null ? alt : VF.alt + (alt - VF.alt) * 0.25; VF.roll = mix(VF.roll, roll, 0.25);
+  vfApply();
+}
+function vfApply() {
+  if (VF.az == null) return;
+  S.az = +(((VF.az + VF.offAz) % 360 + 360) % 360).toFixed(3);
+  S.alt = +clamp(VF.alt + VF.offAlt, -30, 90).toFixed(3);
+  S.rot = +((((VF.roll % 360) + 540) % 360) - 180).toFixed(1);
+  if (Math.abs(S.rot) < 1.5) S.rot = 0;
+  $('az').value = S.az.toFixed(1); $('alt').value = S.alt.toFixed(1); $('azSlider').value = S.az; $('altSlider').value = S.alt;
+  if ($('rot')) { $('rot').value = S.rot; $('rotSlider').value = S.rot; }
+  requestRender(true);
+}
+async function vfToggle(on) {
+  if (on === VF.on) return;
+  if (on) {
+    if (typeof DeviceOrientationEvent === 'undefined') { alert('This device has no motion sensors.'); return; }
+    if (typeof DeviceOrientationEvent.requestPermission === 'function') {          // some browsers ask first
+      let ok = 'granted'; try { ok = await DeviceOrientationEvent.requestPermission(); } catch (err) { /* no prompt here: just listen */ }
+      if (ok === 'denied') { alert('Motion sensors are blocked for this site. Allow them in the browser\'s site settings.'); return; }
+    }
+    VF.on = true; VF.az = VF.alt = VF.roll = null;
+    VF.ev = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
+    window.addEventListener(VF.ev, vfOrient);
+    try { VF.lock = await navigator.wakeLock.request('screen'); } catch (err) { VF.lock = null; }   // keep the screen on
+    setTimeout(() => { if (VF.on && VF.az == null) vfSay('No motion sensor readings yet: this needs a phone, over https.'); }, 2500);
+  } else {
+    VF.on = false; window.removeEventListener(VF.ev, vfOrient);
+    if (VF.lock) { VF.lock.release().catch(() => {}); VF.lock = null; }
+    localStorage.setItem('nsp.vfAz', VF.offAz.toFixed(2)); localStorage.setItem('nsp.vfAlt', VF.offAlt.toFixed(2));
+    save(); requestRender(false);
+  }
+  $('vfBtn').classList.toggle('on', VF.on);
+  document.body.classList.toggle('vf', VF.on);
+  vfSay(VF.on ? 'Hold the phone up like a camera. Drag to line the view up with the sky.' : '');
+}
+$('vfBtn').addEventListener('click', () => vfToggle(!VF.on));
+(function vfNoteEl() {
+  const n = document.createElement('div'); n.id = 'vfNote'; $('skyWrap').appendChild(n);
+  n.addEventListener('click', () => { VF.offAz = VF.offAlt = 0; localStorage.removeItem('nsp.vfAz'); localStorage.removeItem('nsp.vfAlt'); vfApply(); });
+  n.title = 'Click to clear the line-up nudge';
+})();
+document.addEventListener('visibilitychange', async () => {
+  if (VF.on && !document.hidden && !VF.lock) { try { VF.lock = await navigator.wakeLock.request('screen'); } catch (err) { /* ignore */ } }
+});
