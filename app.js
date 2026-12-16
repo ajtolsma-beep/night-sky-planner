@@ -904,6 +904,7 @@ function render(step, useFine) {
   o.clearRect(0, 0, W, H);
   drawCompass(o, P);
   drawFrame(o, V);
+  if (typeof drawSolved === 'function') drawSolved(c, o, P, env);
   g3dSync(V, env);
   updateHud(env, V);
   updateMapOverlay(env, V);

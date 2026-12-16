@@ -11,7 +11,7 @@
 <link rel="icon" type="image/png" sizes="48x48" href="assets/icons/nsp-48.png">
 <link rel="apple-touch-icon" href="assets/icons/nsp-apple-180.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css?v=25a53f89">
+<link rel="stylesheet" href="style.css?v=ae8ae2f2">
 </head>
 <body>
 <div id="splash" aria-hidden="true">
@@ -197,10 +197,13 @@
         <button id="vfBtn" title="Hold the phone up: the view follows where it points"><span class="ic">◉</span>Viewfinder</button>
         <button id="eclBtn" title="The next total solar and lunar eclipses: click one to go there"><span class="ic">◐</span>Eclipses</button>
         <button id="sysBtn" title="Leave the ground for Earth and the solar system (or scroll out past the widest lens)"><span class="ic">☉</span>Solar system</button>
+        <button id="solveBtn" title="Open a night-sky photo: it finds the stars and shows exactly where the camera pointed"><span class="ic">▣</span>Solve photo</button>
         <button id="whatBtn" title="Click, then click anything in the sky (or just right-click it)"><span class="ic">⌖</span>What is this?</button>
       </div>
       <div id="whatCard"></div>
       <div id="eclCard"></div>
+      <div id="solveCard"></div>
+      <input type="file" id="solveFile" accept="image/jpeg,image/png,image/*" hidden>
     </div>
     <canvas id="timeline"></canvas>
     <div id="info"></div>
@@ -211,13 +214,14 @@
 <script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script>
 <script src="touch.js?v=32a49b6b"></script>
 <script src="remote.js?v=d117b1d8"></script>
-<script src="app.js?v=daaf2309"></script>
+<script src="app.js?v=e0059b43"></script>
 <script src="detail.js?v=ceafe139"></script>
 <script src="explore.js?v=b71eafc0"></script>
 <script src="poi.js?v=21e962ae"></script>
 <script src="space.js?v=8952e431"></script>
 <script src="eclipse.js?v=e70bf182"></script>
 <script src="lp.js?v=fc11e065"></script>
+<script src="solve.js?v=e0f669a5"></script>
 <script>
   phoneLayout(); PHONE.addEventListener('change', phoneLayout);
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost'))
