@@ -120,12 +120,34 @@ async function loadCatalog() {
   CAT.stars = st.features.map(f => {
     const [ra, dec] = f.geometry.coordinates;
     const bv = parseFloat(f.properties.bv);
-    return { v: radec2vec(ra, dec), mag: f.properties.mag, col: starColor(isNaN(bv) ? 0.6 : bv) };
+    return { id: f.id, v: radec2vec(ra, dec), mag: f.properties.mag, col: starColor(isNaN(bv) ? 0.6 : bv) };
   }).sort((a, b) => a.mag - b.mag);
   for (const f of ln.features) for (const line of f.geometry.coordinates) CAT.lines.push(line.map(([ra, dec]) => radec2vec(ra, dec)));
   CAT.ready = true;
   setStatus('');
+  fetch(base + 'starnames.json').then(r => r.json()).then(n => { STARNAMES = n; }, () => {});   // names for targeted stars
 }
+// A star's name for the target label: its proper name, else its Bayer or Flamsteed name, else its HD number.
+let STARNAMES = null;
+function starLabel(st) {
+  const n = STARNAMES && STARNAMES[st.id], m = `mag ${(+st.mag).toFixed(1)}`;
+  if (!n) return `Star · ${m}`;
+  const des = (n.bayer || n.flam) ? `${n.bayer || n.flam} ${n.c}` : (n.hd || n.hip || 'Star');
+  return n.name ? `${n.name} (${des}) · ${m}` : `${des} · ${m}`;
+}
+
+// ---------------------------------------------------------------- the target
+// Whatever was last clicked to frame it. Its name sits on top of the frame, and the view follows it as time runs
+// (play, the time slider, the timeline, a date change). Panning or aiming any other way lets it go.
+let TARGET = null;
+function targetAim(env) {
+  const T = TARGET; if (!T) return null;
+  if (T.body === 'Moon') return env.moonEnu ? enu2altaz(env.moonEnu) : null;
+  if (T.body === 'Sun') return env.sunEnu ? enu2altaz(env.sunEnu) : null;
+  if (T.planet) { const pl = env.planets.find(p => p.name === T.planet); return pl ? { alt: pl.alt, az: pl.az } : null; }
+  return T.v ? enu2altaz(hor2enu(mul(env.eqj2hor, T.v))) : null;
+}
+function clearTarget() { if (TARGET) { TARGET = null; requestRender(false); } }
 function starColor(bv) {
   if (bv < 0) return [175, 195, 255];
   if (bv < 0.4) return [215, 225, 255];
@@ -816,6 +838,19 @@ function drawFrame(c, V) {
     c.fillStyle = '#cfe0ff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, hx, hy + 0.5);
     c.textAlign = 'left'; c.textBaseline = 'alphabetic';
   }
+  // The target's name, centred on top of the frame (tap it to stop following).
+  TARGET_HIT = null;
+  if (TARGET && !VF.on) {
+    const r = V.rot * D2R, mx = (V.corners[0][0] + V.corners[1][0]) / 2, my = (V.corners[0][1] + V.corners[1][1]) / 2;
+    const hx = mx + Math.sin(r) * 18, hy = my - Math.cos(r) * 18;
+    const t = `◎ ${TARGET.name}${TARGET.below ? ' · below horizon' : ''}`;
+    c.font = '600 12px Segoe UI'; const tw = c.measureText(t).width;
+    c.fillStyle = 'rgba(12,17,30,0.8)'; c.strokeStyle = 'rgba(255,169,77,0.8)'; c.lineWidth = 1;
+    c.beginPath(); c.roundRect(hx - tw / 2 - 9, hy - 11, tw + 18, 22, 11); c.fill(); c.stroke();
+    c.fillStyle = '#ffd9a8'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, hx, hy + 0.5);
+    c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+    TARGET_HIT = [hx, hy, tw / 2 + 9];
+  }
   // The frame's field of view, on the frame itself.
   c.font = '12px Segoe UI'; c.textAlign = 'right'; c.textBaseline = 'bottom';
   c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,0.6)'; c.fillStyle = 'rgba(235,240,250,0.85)';
@@ -834,6 +869,14 @@ function drawFrame(c, V) {
 
 function render(step, useFine) {
   const env = computeEnv(currentDate()), V = view();
+  if (TARGET && !SKY_ANIM && !VF.on) {                 // follow the target to where it is at this time
+    const aa = targetAim(env);
+    if (aa) {
+      TARGET.below = aa.alt < 0;
+      S.az = +((aa.az % 360 + 360) % 360).toFixed(6); S.alt = +clamp(aa.alt, -30, 90).toFixed(6);
+      $('az').value = S.az.toFixed(1); $('alt').value = S.alt.toFixed(1); $('azSlider').value = S.az; $('altSlider').value = S.alt;
+    }
+  }
   const P = makeProj(S.az, S.alt, V.fpx, W / 2, H / 2);
   lastEnv = env; lastView = V; RSTEP = step;
   DFADE = detailFade(P);
@@ -1230,10 +1273,10 @@ $('rotZero').addEventListener('click', () => { setRot(0); save(); requestRender(
 $('portrait').addEventListener('change', () => { S.portrait = $('portrait').checked; save(); requestRender(); });
 bindNum('aperture', 'aperture');
 bindNum('pitch', 'pitch');
-bindNum('az', 'az', () => { S.az = ((S.az % 360) + 360) % 360; $('azSlider').value = S.az; }, true);
-bindNum('alt', 'alt', () => { S.alt = clamp(S.alt, -30, 90); $('altSlider').value = S.alt; }, true);
-$('azSlider').addEventListener('input', () => { S.az = +$('azSlider').value; $('az').value = S.az; save(); requestRender(true); });
-$('altSlider').addEventListener('input', () => { S.alt = +$('altSlider').value; $('alt').value = S.alt; save(); requestRender(true); });
+bindNum('az', 'az', () => { TARGET = null; S.az = ((S.az % 360) + 360) % 360; $('azSlider').value = S.az; }, true);
+bindNum('alt', 'alt', () => { TARGET = null; S.alt = clamp(S.alt, -30, 90); $('altSlider').value = S.alt; }, true);
+$('azSlider').addEventListener('input', () => { TARGET = null; S.az = +$('azSlider').value; $('az').value = S.az; save(); requestRender(true); });
+$('altSlider').addEventListener('input', () => { TARGET = null; S.alt = +$('altSlider').value; $('alt').value = S.alt; save(); requestRender(true); });
 $('aimGC').onclick = () => { if (!lastEnv) return; S.az = +lastEnv.gc.az.toFixed(1); S.alt = +Math.max(lastEnv.gc.alt, horizonAt(lastEnv.gc.az) + 2).toFixed(1); syncInputs(); save(); requestRender(); };
 $('aimMoon').onclick = () => { if (!lastEnv) return; S.az = +lastEnv.moon.az.toFixed(1); S.alt = +lastEnv.moon.alt.toFixed(1); syncInputs(); save(); requestRender(); };
 document.querySelectorAll('[data-show]').forEach(el => el.addEventListener('change', () => {
@@ -1255,6 +1298,8 @@ wrap.addEventListener('dragstart', e => e.preventDefault());
 wrap.addEventListener('selectstart', e => e.preventDefault());
 let FRAME_ROT = null, FRAME_TAP = 0;
 const onCorner = (x, y) => lastView && lastView.corners.some(q => Math.hypot(x - q[0], y - q[1]) < (IS_TOUCH ? 30 : 16));
+let TARGET_HIT = null;
+const onTargetTag = (x, y) => TARGET_HIT && Math.abs(x - TARGET_HIT[0]) < TARGET_HIT[2] && Math.abs(y - TARGET_HIT[1]) < (IS_TOUCH ? 18 : 12);
 const onHandle = (x, y) => lastView && lastView.rot && Math.abs(x - lastView.handle[0]) < 40 && Math.abs(y - lastView.handle[1]) < (IS_TOUCH ? 20 : 13);
 function setRot(v) {
   v = ((v + 180) % 360 + 360) % 360 - 180;
@@ -1267,6 +1312,7 @@ wrap.addEventListener('pointerdown', e => {
   e.preventDefault();                                  // no text selection or browser drag-and-drop
   const [hx, hy] = skyXY(e);
   if (onHandle(hx, hy)) { setRot(0); save(); requestRender(false); return; }   // the angle label: straighten the frame
+  if (onTargetTag(hx, hy)) { clearTarget(); setStatus('Stopped following the target.'); setTimeout(() => setStatus(''), 2500); return; }
   if (!VF.on && onCorner(hx, hy)) {                    // a frame corner: drag it round to turn the frame
     drag = { x: e.clientX, y: e.clientY, turn: { a0: Math.atan2(hy - H / 2, hx - W / 2) * R2D, r0: S.rot || 0 } };
     wrap.classList.add('dragging');
@@ -1284,6 +1330,7 @@ wrap.addEventListener('pointermove', e => {
     if (WHAT_MODE) { wrap.style.cursor = 'help'; wrap.title = 'Click anything to find out what it is'; return; }
     const pt = skyXY(e);
     if (onHandle(...pt)) { wrap.style.cursor = 'pointer'; wrap.title = 'Click to straighten the frame'; return; }
+    if (onTargetTag(...pt)) { wrap.style.cursor = 'pointer'; wrap.title = 'Click to stop following the target'; return; }
     if (onCorner(...pt)) { wrap.style.cursor = 'grab'; wrap.title = 'Drag the corner to turn the frame'; return; }
     const ph = planetAt(...pt), o = ph ? null : S.show.dso ? dsoAt(...pt) : null;
     wrap.style.cursor = ph || o ? 'pointer' : '';
@@ -1309,6 +1356,7 @@ wrap.addEventListener('pointermove', e => {
     VF.offAlt = clamp(drag.vf.alt + (e.clientY - drag.vf.y) * k, -20, 20);
     vfApply(); return;
   }
+  if (TARGET && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) >= 5) TARGET = null;   // panning away lets the target go
   S.az = ((drag.az - (e.clientX - drag.x) * k / Math.max(0.2, Math.cos(S.alt * D2R)) + 360) % 360);
   S.alt = clamp(drag.alt + (e.clientY - drag.y) * k, -30, 90);
   S.az = +S.az.toFixed(6); S.alt = +S.alt.toFixed(6);     // fine enough for 50,000 mm (0.004")
@@ -1338,7 +1386,7 @@ function goToAt(x, y) {
   const at = altaz2enu(s.alt, s.az);
   for (const [nm, enu, rDeg] of [['Moon', env.moonEnu, env.moonRadius], ['Sun', env.sunEnu, 0.267]]) {
     if (enu && Math.acos(clamp(dot3(at, enu), -1, 1)) * R2D < Math.max(rDeg * 1.1, 10 / s.fpx * R2D)) {
-      frameTarget({ name: nm, enu, size: rDeg * 2 * 60 * 1.3, minDeg: 0.01, maxF: 3000 }, true); return;
+      frameTarget({ name: nm, body: nm, enu, size: rDeg * 2 * 60 * 1.3, minDeg: 0.01, maxF: 3000 }, true); return;
     }
   }
   if (S.show.dso) { const o = dsoAt(x, y); if (o) { frameTarget(o, true); return; } }
@@ -1346,7 +1394,7 @@ function goToAt(x, y) {
   const q = radec2vec(s.ra, s.dec), tol = Math.cos(12 / s.fpx);
   let best = null;
   for (const st of CAT.stars) if (st.mag < 7.5 && dot3(st.v, q) > tol && (!best || st.mag < best.mag)) best = st;
-  if (best) frameTarget({ name: 'star', v: best.v, size: 0, minDeg: 1.5, maxF: Math.max(S.focal, 300), keepFocal: S.focal >= 300 }, true);
+  if (best) frameTarget({ name: starLabel(best), v: best.v, size: 0, minDeg: 1.5, maxF: Math.max(S.focal, 300), keepFocal: S.focal >= 300 }, true);
 }
 wrap.addEventListener('pointercancel', endDrag);
 // "What is this?": the button toggles a mode where a click identifies; a right-click always does.

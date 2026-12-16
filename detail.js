@@ -212,12 +212,14 @@ function frameTarget(o, anim) {
   const want = Math.max(o.size / 60, o.minDeg || 0.25) / 0.5;   // short side spans twice the object
   const f = o.keepFocal ? S.focal : Math.round(clamp(short / 2 / Math.tan(want / 2 * D2R), 10, o.maxF || 10000));
   if (anim) skyGoTo(aa.az, aa.alt, f);
-  else { S.az = +aa.az.toFixed(6); S.alt = +aa.alt.toFixed(6); S.focal = f; syncInputs(); save(); requestRender(); }
+  else { TARGET = null; S.az = +aa.az.toFixed(6); S.alt = +aa.alt.toFixed(6); S.focal = f; syncInputs(); save(); requestRender(); }
   if (aa.alt < 0) setStatus(`${o.name} is below the horizon right now.`);
+  TARGET = { name: o.name, v: o.v, body: o.body, planet: o.planet };   // followed from now on as time moves
 }
 // Glide the view to an aim and focal length (a click on something takes you there).
 let SKY_ANIM = null;
 function skyGoTo(az1, alt1, f1, ms = 900) {
+  TARGET = null;                                       // a new aim: whoever set it sets the target again after
   let az0 = S.az; while (az1 - az0 > 180) az0 += 360; while (az0 - az1 > 180) az0 -= 360;
   const a = SKY_ANIM = { t0: performance.now(), az0, alt0: S.alt, f0: S.focal, az1, alt1, f1 };
   const ease = u => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
@@ -833,7 +835,7 @@ function framePlanet(name, anim) {
   // Aim where the planet is drawn (with refraction): at these lengths 1-2' of refraction is a whole screen.
   const pl = env.planets.find(x => x.name === name);
   const enu = pl && pl.alt > 0 ? altaz2enu(pl.alt, pl.az) : null;
-  frameTarget({ name, v: G.v, enu, size: sizeArcmin, minDeg: 0.001, maxF: 50000 }, anim);
+  frameTarget({ name, planet: name, v: G.v, enu, size: sizeArcmin, minDeg: 0.001, maxF: 50000 }, anim);
 }
 
 // ---------------------------------------------------------------- sharp stars at long focal lengths (Gaia DR3)
@@ -1004,5 +1006,6 @@ function explorePlanet(name) {
   if (S.focal >= f * 0.95) return framePlanet(name);
   const pl = env.planets.find(p => p.name === name);
   S.az = +pl.az.toFixed(6); S.alt = +pl.alt.toFixed(6); S.focal = f;
+  TARGET = { name, planet: name };
   syncInputs(); save(); requestRender();
 }
