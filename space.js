@@ -209,6 +209,7 @@ function spBuild() {
   box.innerHTML = `<canvas id="spCan"></canvas>
     <div id="spBar"><button id="spBack">← Back to the ground</button><b id="spName"></b><span id="spInfo"></span>
       <label class="spNight" title="Brighten the planets' night sides">Night side <input type="range" class="nightSlider" min="0" max="100" step="1"> <span class="nightVal"></span></label>
+      <label class="spCraftT" title="Show or hide the hundreds of small moons (the big, named ones always show)"><input type="checkbox" id="spMinorOn"> Minor moons</label>
       <label class="spCraftT" title="Show or hide the spacecraft (Voyager, New Horizons…) and their paths"><input type="checkbox" id="spCraftOn"> Spacecraft</label>
       <span class="spGo">Fly to <select id="spGo"></select></span>
 </div>
@@ -224,6 +225,13 @@ function spBuild() {
   document.getElementById('spBack').onclick = () => exitSpace();
   for (const el of document.querySelectorAll('#spBar .nightSlider')) el.value = Math.round((S.night ?? 0.08) * 100);
   for (const el of document.querySelectorAll('#spBar .nightVal')) el.textContent = Math.round((S.night ?? 0.08) * 100) + '%';
+  // Minor moons on or off, remembered between visits.
+  SP.showMinor = localStorage.getItem('nsp.minor') !== '0';
+  const mt = document.getElementById('spMinorOn'); mt.checked = SP.showMinor;
+  mt.addEventListener('change', () => {
+    SP.showMinor = mt.checked; localStorage.setItem('nsp.minor', mt.checked ? '1' : '0');
+    document.getElementById('spTip').style.display = 'none'; spDraw(true);
+  });
   // Spacecraft on or off, remembered between visits.
   SP.showCraft = localStorage.getItem('nsp.craft') !== '0';
   const ct = document.getElementById('spCraftOn'); ct.checked = SP.showCraft;
@@ -357,7 +365,7 @@ function spBlend(d) {
   if (SP.focus === 'Sun') return 1;
   const r = spLen(spPos(SP.focus, SP.t || A.MakeTime(currentDate())));
   // Stay on the planet until its farthest moons are in view, then slide toward the Sun.
-  const far = SP_ALLM ? SP_ALLM.reduce((m, x) => x[0] === SP.focus ? Math.max(m, x[2] * (1 + x[3])) : m, 0) : 0;
+  const far = SP_ALLM && SP.showMinor !== false ? SP_ALLM.reduce((m, x) => x[0] === SP.focus ? Math.max(m, x[2] * (1 + x[3])) : m, 0) : 0;
   const a = Math.log(Math.max(4e6, far * 2.6)), b = Math.log(Math.max(1.8 * r, 6e6, far * 12)), u = clamp((Math.log(d) - a) / (b - a), 0, 1);
   return u * u * (3 - 2 * u);
 }
@@ -518,7 +526,7 @@ function spElemPos(S, M) {
   return [0, 1, 2].map(i => px * S.X[i] + py * S.Y[i] + pz * S.p[i]);
 }
 function spSmallMoons(pl, t) {
-  if (!SP_ALLM) return [];
+  if (!SP_ALLM || SP.showMinor === false) return [];
   const day = t.tt, key = pl + Math.floor(day), cache = SP.orbits['s' + pl] || (SP.orbits['s' + pl] = {});
   const out = [];
   for (const r of SP_ALLM) {

@@ -301,3 +301,4 @@ body.phone #lensBar button { min-height: 0; padding: 8px 10px; font-size: 13.5px
 #lensBar { overflow: visible; }
 body.phone #lensBar { display: flex; }
 body.phone #lensBar button { flex: 1 1 0; min-width: 0; padding: 8px 0; font-size: 13px; }
+#spBar .spCraftT + .spCraftT { margin-left: 0; }
