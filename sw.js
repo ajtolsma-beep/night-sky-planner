@@ -1,7 +1,7 @@
 // The offline cache: the app itself is fetched fresh when there's a connection (so changes arrive) and from the
 // cache when there isn't; map tiles, sky photos, planet maps and the libraries are kept once seen, so the places
 // and skies you looked at at home still work in the field with no signal.
-const SHELL = 'nsp-shell-v1', TILES = 'nsp-tiles-v1', TILE_MAX = 4000;
+const SHELL = 'nsp-shell-v2', TILES = 'nsp-tiles-v1', TILE_MAX = 4000;
 const APP = ['./', 'index.html', 'style.css', 'touch.js', 'remote.js', 'app.js', 'detail.js', 'explore.js', 'poi.js', 'space.js', 'eclipse.js', 'lp.js',
   'manifest.webmanifest', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
@@ -22,7 +22,7 @@ self.addEventListener('fetch', e => {
   const u = new URL(req.url);
   if (noCache(u)) return;
   if (isApp(u)) {                                            // app files: network first, cache as the fallback
-    e.respondWith(fetch(req).then(r => { if (r.ok) { const cp = r.clone(); caches.open(SHELL).then(c => c.put(req, cp)); } return r; })
+    e.respondWith(fetch(req, { cache: 'no-cache' }).then(r => { if (r.ok) { const cp = r.clone(); caches.open(SHELL).then(c => c.put(req, cp)); } return r; })
       .catch(() => caches.match(req).then(r => r || caches.match('index.html'))));
     return;
   }
