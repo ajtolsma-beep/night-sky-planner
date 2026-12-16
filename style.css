@@ -159,7 +159,9 @@ body.phone.drawer #menuBtn { position: fixed; left: auto; right: 10px; z-index: 
 body.phone #map { height: 240px; }
 body.phone #info { display: block; padding: 8px 14px; border-top: 0; border-bottom: 1px solid #1c2233; }
 body.phone #info div { white-space: normal; }
-body.phone #timeline { height: 70px; }
+/* Kept clear of the screen's edges, where Android's swipe-back (sides) and home (bottom) gestures start. */
+body.phone #timeline { height: 70px; width: calc(100% - 72px); margin: 6px 36px calc(10px + env(safe-area-inset-bottom)); border-radius: 8px;
+  border: 1px solid #3a4660 !important; }
 /* Bigger touch targets. */
 body.phone input, body.phone select, body.phone button { min-height: 34px; font-size: 14px; }
 body.phone input[type=checkbox] { min-height: 0; width: 20px; height: 20px; }
