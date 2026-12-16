@@ -285,3 +285,13 @@ body.phone #side header { padding-right: 100px; }
 #lensBar #lensSnap.on { background: none; color: var(--acc2); }
 body.phone #lensBar { left: 10px; right: 66px; bottom: 14px; max-width: none; }
 body.phone #lensBar button { min-height: 0; padding: 8px 10px; font-size: 13.5px; }
+
+/* The info box folds to one line */
+#hud { pointer-events: auto; cursor: pointer; user-select: none; -webkit-user-select: none; max-width: calc(100% - 24px); }
+#hud .hLine { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#hud .hFold::after { content: "▴"; color: var(--acc2); font-size: 11px; }
+#hud.mini .hFold::after { content: "▾"; }
+#hud .hMini { display: none; color: #c9d2e6; }
+#hud.mini .hMini { display: inline; }
+#hud.mini .hMore, #hud.mini .hTz { display: none; }
+#hud:hover { border-color: rgba(160,185,240,0.4); }

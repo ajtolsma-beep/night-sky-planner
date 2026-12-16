@@ -848,11 +848,13 @@ function updateHud(env, V) {
   const crop = 43.27 / Math.hypot(SENSORS[S.sensor].w, SENSORS[S.sensor].h);
   const r500 = 500 / (S.focal * crop);
   lensBarMark();
+  // Tap the box to fold it to one line (date, lens, exposure) or open it again.
   $('hud').innerHTML =
-    `<b>${localStr(env.date, true)}</b> (${tzLabel()})<br>` +
+    `<div class="hLine"><span><b>${localStr(env.date, true)}</b> <span class="hTz">(${tzLabel()})</span>` +
+    `<span class="hMini"> · ${S.focal} mm · NPF ${fmtSec(npf)}</span></span><span class="hFold"></span></div><div class="hMore">` +
     `${S.focal} mm · f/${S.aperture} · FOV ${fmtAng(V.hfov)} × ${fmtAng(V.vfov)} (diag ${fmtAng(V.dfov)})<br>` +
     `Aim az ${S.az.toFixed(1)}° · tilt ${S.alt.toFixed(1)}° · screen shows ${fmtAng(2 * Math.atan(W / 2 / V.fpx) * R2D)} × ${fmtAng(2 * Math.atan(H / 2 / V.fpx) * R2D)}<br>` +
-    `Max exposure for pinpoint stars: NPF ${fmtSec(npf)} · 500 rule ${fmtSec(r500)}`;
+    `Max exposure for pinpoint stars: NPF ${fmtSec(npf)} · 500 rule ${fmtSec(r500)}</div>`;
   $('timeReadout').textContent = `${localStr(env.date, true)} (${tzLabel()})`;
 }
 function updateInfoNow(env) {
@@ -1222,6 +1224,11 @@ wrap.addEventListener('contextmenu', e => { e.preventDefault(); whatIs(...skyXY(
 for (const id of ['whatBtn', 'whatCard', 'sysBtn', 'menuBtn']) $(id).addEventListener('pointerdown', e => e.stopPropagation());
 $('menuBtn').addEventListener('click', () => toggleDrawer());
 addPinch(wrap, 0.0008, () => { drag = null; wrap.classList.remove('dragging'); }, () => { if (LENS_SNAP) lensGo(lensNearest(S.focal)); });
+
+// The info box folds to one line when tapped, and stays the way you left it.
+$('hud').classList.toggle('mini', localStorage.getItem('nsp.hudMini') === '1');
+for (const ev of ['pointerdown', 'mousedown', 'wheel', 'dblclick']) $('hud').addEventListener(ev, e => e.stopPropagation());
+$('hud').addEventListener('click', () => { const m = $('hud').classList.toggle('mini'); localStorage.setItem('nsp.hudMini', m ? '1' : '0'); });
 
 // The lens strip on the sky: tap a focal length to switch to it. With Snap on, a pinch settles on the nearest lens.
 let LENS_SNAP = localStorage.getItem('nsp.snap') !== '0', LENS_ANIM = null;
