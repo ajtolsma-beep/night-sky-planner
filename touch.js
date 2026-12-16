@@ -8,7 +8,7 @@ const DPR = () => Math.min(window.devicePixelRatio || 1, IS_TOUCH ? 2 : 4);
 // el: the element whose wheel handler zooms. rate: that handler's zoom per wheel unit (exp(-dy * rate)).
 // onStart: cancel the one-finger drag the first finger began.
 const PINCH_ELS = [];
-function addPinch(el, rate, onStart) {
+function addPinch(el, rate, onStart, onEnd) {
   const pts = new Map();
   PINCH_ELS.push(el);
   // A touch inside a nested view (the space or moons view over the sky) belongs to that view's own handler.
@@ -41,7 +41,7 @@ function addPinch(el, rate, onStart) {
   const end = e => {
     if (!pts.has(e.pointerId)) return;
     pts.delete(e.pointerId);
-    if (pinch) { e.stopImmediatePropagation(); if (pts.size === 0) pinch = false; else if (pts.size >= 2) dPrev = gap(); }
+    if (pinch) { e.stopImmediatePropagation(); if (pts.size === 0) { pinch = false; onEnd && onEnd(); } else if (pts.size >= 2) dPrev = gap(); }
   };
   el.addEventListener('pointerup', end, true);
   el.addEventListener('pointercancel', end, true);

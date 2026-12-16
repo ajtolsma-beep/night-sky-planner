@@ -847,6 +847,7 @@ function updateHud(env, V) {
   const npf = (35 * S.aperture + 30 * S.pitch) / S.focal;
   const crop = 43.27 / Math.hypot(SENSORS[S.sensor].w, SENSORS[S.sensor].h);
   const r500 = 500 / (S.focal * crop);
+  lensBarMark();
   $('hud').innerHTML =
     `<b>${localStr(env.date, true)}</b> (${tzLabel()})<br>` +
     `${S.focal} mm · f/${S.aperture} · FOV ${fmtAng(V.hfov)} × ${fmtAng(V.vfov)} (diag ${fmtAng(V.dfov)})<br>` +
@@ -1220,7 +1221,43 @@ let WHAT_MODE = false;
 wrap.addEventListener('contextmenu', e => { e.preventDefault(); whatIs(...skyXY(e)); });
 for (const id of ['whatBtn', 'whatCard', 'sysBtn', 'menuBtn']) $(id).addEventListener('pointerdown', e => e.stopPropagation());
 $('menuBtn').addEventListener('click', () => toggleDrawer());
-addPinch(wrap, 0.0008, () => { drag = null; wrap.classList.remove('dragging'); });
+addPinch(wrap, 0.0008, () => { drag = null; wrap.classList.remove('dragging'); }, () => { if (LENS_SNAP) lensGo(lensNearest(S.focal)); });
+
+// The lens strip on the sky: tap a focal length to switch to it. With Snap on, a pinch settles on the nearest lens.
+let LENS_SNAP = localStorage.getItem('nsp.snap') !== '0', LENS_ANIM = null;
+const lensNearest = f => LENS_PRESETS.reduce((a, b) => Math.abs(Math.log(b / f)) < Math.abs(Math.log(a / f)) ? b : a);
+function lensGo(f) {                                   // a quick glide (log scale) to the new focal length
+  const f0 = S.focal, t0 = performance.now(); if (document.hidden || Math.abs(Math.log(f / f0)) < 0.002) { S.focal = f; syncInputs(); save(); requestRender(true); return; }
+  if (LENS_ANIM) cancelAnimationFrame(LENS_ANIM);
+  const step = now => {
+    const u = clamp((now - t0) / 220, 0, 1), e = u * u * (3 - 2 * u);
+    S.focal = u < 1 ? Math.exp(Math.log(f0) + (Math.log(f) - Math.log(f0)) * e) : f;
+    syncInputs(); requestRender(u === 1);
+    if (u < 1) LENS_ANIM = requestAnimationFrame(step); else { LENS_ANIM = null; save(); }
+  };
+  LENS_ANIM = requestAnimationFrame(step);
+}
+function lensBarMark() {
+  const bar = $('lensBar'); if (!bar) return;
+  for (const b of bar.querySelectorAll('button[data-f]')) b.classList.toggle('on', Math.abs(Math.log(+b.dataset.f / S.focal)) < 0.01);
+  const on = bar.querySelector('button.on[data-f]');           // keep the chosen lens in view on a narrow strip
+  if (on && (on.offsetLeft < bar.scrollLeft || on.offsetLeft + on.offsetWidth > bar.scrollLeft + bar.clientWidth))
+    bar.scrollLeft = on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
+}
+(() => {
+  const bar = document.createElement('div'); bar.id = 'lensBar';
+  bar.innerHTML = LENS_PRESETS.map(f => `<button data-f="${f}">${f}</button>`).join('') +
+    `<button id="lensSnap" title="Pinch settles on the nearest lens">Snap</button>`;
+  wrap.appendChild(bar);
+  for (const ev of ['pointerdown', 'mousedown', 'wheel', 'dblclick']) bar.addEventListener(ev, e => e.stopPropagation());
+  bar.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'lensSnap') { LENS_SNAP = !LENS_SNAP; localStorage.setItem('nsp.snap', LENS_SNAP ? '1' : '0'); b.classList.toggle('on', LENS_SNAP); return; }
+    lensGo(+b.dataset.f);
+  });
+  $('lensSnap').classList.toggle('on', LENS_SNAP);
+  lensBarMark();
+})();
 $('sysBtn').addEventListener('click', () => enterSpace('system'));
 $('whatBtn').addEventListener('click', () => { WHAT_MODE = !WHAT_MODE; $('whatBtn').classList.toggle('on', WHAT_MODE); if (!WHAT_MODE) $('whatCard').style.display = 'none'; });
 $('whatCard').addEventListener('click', e => {

@@ -271,3 +271,17 @@ body.phone #hud { padding: 6px 9px; }
 body.phone section { margin: 8px; }
 #hud:empty, #status:empty { display: none; }
 body.phone #side header { padding-right: 100px; }
+
+/* Lens strip on the sky */
+#lensBar { position: absolute; left: 12px; bottom: 22px; z-index: 5; display: flex; gap: 4px; padding: 4px; border-radius: 999px; max-width: calc(100% - 470px);
+  overflow-x: auto; scrollbar-width: none; touch-action: pan-x; background: var(--glass); border: 1px solid var(--glassLine);
+  -webkit-backdrop-filter: blur(10px) saturate(1.3); backdrop-filter: blur(10px) saturate(1.3); box-shadow: 0 4px 14px rgba(0,0,0,0.45); }
+#lensBar::-webkit-scrollbar { display: none; }
+#lensBar button { flex: none; min-width: 38px; padding: 5px 8px; border-radius: 999px; border: 0; background: transparent; color: #c9d3e8;
+  font: 600 12px "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+#lensBar button:hover { background: rgba(255,255,255,0.08); }
+#lensBar button.on { background: linear-gradient(135deg, #3b6fe0, #2b8fd0); color: #fff; }
+#lensBar #lensSnap { font-weight: 500; color: #8e99b3; border-left: 1px solid var(--glassLine); border-radius: 0 999px 999px 0; margin-left: 2px; }
+#lensBar #lensSnap.on { background: none; color: var(--acc2); }
+body.phone #lensBar { left: 10px; right: 66px; bottom: 14px; max-width: none; }
+body.phone #lensBar button { min-height: 0; padding: 8px 10px; font-size: 13.5px; }
