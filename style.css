@@ -197,3 +197,77 @@ body.phone #spBar .spNight { margin-left: 0; }
 .spRoverNav button { background: #1b2436; color: #dfe6f3; border: 1px solid #3a4660; border-radius: 4px; padding: 4px 9px; cursor: pointer; }
 .spRoverNav button:disabled { opacity: 0.35; cursor: default; }
 body.phone #spRover { top: auto; bottom: 70px; }
+
+/* ================================================================ Polish (2026-12-15): one theme over everything above */
+:root { --bg: #060810; --panel: #0b0f1a; --card: rgba(18,24,40,0.55); --line: #1e2740; --line2: #2c3856; --text: #dfe5f1; --dim: #8e99b3;
+  --acc: #6f9bff; --acc2: #8fd3ff; --glass: rgba(12,17,30,0.72); --glassLine: rgba(140,165,220,0.22); --r: 9px; }
+html, body { background: var(--bg); color: var(--text); font: 13px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif; }
+#side { background: linear-gradient(180deg, #0d1220 0%, #0a0d17 40%, #080b13 100%); border-right: 1px solid var(--line);
+  scrollbar-width: thin; scrollbar-color: #2a3452 transparent; }
+#side::-webkit-scrollbar { width: 8px; } #side::-webkit-scrollbar-thumb { background: #2a3452; border-radius: 8px; }
+#side header { padding: 12px 14px 10px; border-bottom: 1px solid var(--line); background: linear-gradient(90deg, rgba(111,155,255,0.10), transparent 70%); }
+#side h1 { display: flex; align-items: center; gap: 9px; font-size: 16.5px; font-weight: 650; letter-spacing: .2px; color: #fff; }
+#side h1 .logo { width: 26px; height: 26px; border-radius: 7px; box-shadow: 0 0 0 1px var(--line2), 0 2px 10px rgba(111,155,255,0.25); }
+#map { border-bottom: 1px solid var(--line); }
+.hint { border-bottom: 0; color: var(--dim); padding: 8px 16px 4px; }
+section { margin: 8px 10px; padding: 11px 12px 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); }
+section h2 { display: flex; align-items: center; gap: 7px; color: #a9b8db; font-size: 11.5px; letter-spacing: 1px; margin-bottom: 9px; }
+section h2::before { content: ""; width: 3px; height: 12px; border-radius: 2px; background: linear-gradient(var(--acc2), var(--acc)); }
+.row label, .checks label { color: #a6b0c6; }
+input, select, button { background: #10162a; color: var(--text); border: 1px solid var(--line2); border-radius: 7px; padding: 5px 8px;
+  transition: border-color .15s, background .15s, box-shadow .15s; }
+input:focus, select:focus { outline: none; border-color: var(--acc); box-shadow: 0 0 0 3px rgba(111,155,255,0.18); }
+button:hover { background: #18213b; border-color: #3d4c75; }
+button:active { transform: translateY(1px); }
+input[type=checkbox], input[type=radio] { accent-color: var(--acc); }
+.presets button { border-radius: 999px; padding: 2px 9px; }
+.readout { color: #c8d0e2; font-variant-numeric: tabular-nums; }
+details summary { color: #a6b0c6; } details summary:hover { color: #fff; }
+#redBtn { border-radius: 999px; padding: 4px 11px; font-size: 12px; background: rgba(255,80,80,0.08); border-color: rgba(255,110,110,0.35); color: #ffb3b3; }
+#redBtn:hover { background: rgba(255,80,80,0.18); }
+/* Sliders: a slim track and a bright round thumb. */
+input[type=range] { -webkit-appearance: none; appearance: none; background: transparent; border: 0; padding: 0; height: 22px; box-shadow: none; }
+input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(90deg, #2a3a66, #24304f); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 15px; height: 15px; margin-top: -5.5px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff, #b9ceff 45%, var(--acc)); box-shadow: 0 0 0 3px rgba(111,155,255,0.20), 0 1px 4px #000; }
+input[type=range]::-moz-range-track { height: 4px; border-radius: 4px; background: #2a3a66; }
+input[type=range]::-moz-range-thumb { width: 15px; height: 15px; border: 0; border-radius: 50%; background: #c9d8ff; box-shadow: 0 0 0 3px rgba(111,155,255,0.20); }
+input[type=range]:focus { box-shadow: none; }
+.leaflet-bar a { background: rgba(12,17,30,0.88); color: #dfe5f1; border-bottom-color: var(--line2); }
+.leaflet-bar a:hover { background: #18213b; color: #fff; }
+.leaflet-bar { border: 1px solid var(--line2) !important; border-radius: 8px !important; overflow: hidden; }
+
+/* Frosted glass for everything that floats over the sky and space. */
+#hud, #whatCard, #eclCard, #spTip, #exTip, #spRover, #menuBtn, #skyTools button, #spBar button, #spBar select, #exBar button, #exBar select,
+#spBar .spNight, #spBar .spCraftT, #exNight, #spYear button {
+  background: var(--glass); border: 1px solid var(--glassLine); -webkit-backdrop-filter: blur(10px) saturate(1.3); backdrop-filter: blur(10px) saturate(1.3); }
+#hud { padding: 7px 11px; border-radius: 10px; line-height: 1.5; text-shadow: none; color: #c9d2e6; font-variant-numeric: tabular-nums; }
+#hud b { color: #fff; font-weight: 650; }
+#whatCard, #eclCard, #spRover { border-radius: 12px; padding: 10px 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.55); }
+#spTip, #exTip { border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,0.5); }
+#skyTools { position: absolute; right: 12px; bottom: 22px; z-index: 5; display: flex; gap: 6px; pointer-events: none; }
+#skyTools button { position: static; pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px;
+  color: #dfe6f3; font: 12.5px "Segoe UI", system-ui, sans-serif; box-shadow: 0 4px 14px rgba(0,0,0,0.45); width: auto; }
+#skyTools button:hover { background: rgba(30,40,68,0.85); border-color: rgba(160,185,240,0.4); }
+#skyTools .ic { color: var(--acc2); font-size: 14px; line-height: 1; }
+#skyTools #playBtn { width: 36px; justify-content: center; padding: 7px 0; }
+#skyTools button.on, #spBar button.on, #exBar button.on, #exPlay.on, #playTime.on { background: linear-gradient(135deg, #3b6fe0, #2b8fd0); border-color: #8fb4ff; color: #fff; }
+#skyTools button.on .ic { color: #fff; }
+#spBar button, #spBar select, #exBar button, #exBar select, #spYear button { border-radius: 999px; padding: 6px 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.4); }
+#spBar button:hover, #exBar button:hover { background: rgba(30,40,68,0.85); }
+#spBar .spNight, #spBar .spCraftT, #exNight { padding: 4px 12px; border-radius: 999px; }
+#spBar b, #exBar b { font-weight: 650; letter-spacing: .2px; text-shadow: 0 1px 6px #000; }
+#spHint, #exHint { color: #6f7b95; letter-spacing: .2px; }
+.spRoverNav button { border-radius: 999px; background: #18213b; }
+#info { background: linear-gradient(180deg, #0b0f1a, #080b13); border-top: 1px solid var(--line); gap: 5px 26px; font-variant-numeric: tabular-nums; }
+#info .k { color: var(--acc2); font-weight: 600; }
+#timeline { border-top: 1px solid var(--line); }
+/* Phones: the toolbar stands up the right edge. */
+body.phone #skyTools { right: 10px; bottom: 14px; flex-direction: column-reverse; align-items: flex-end; gap: 8px; }
+body.phone #skyTools button { position: static; right: auto; bottom: auto; padding: 9px 13px; font-size: 13.5px; }
+body.phone #skyTools #playBtn { width: 44px; padding: 9px 0; }
+body.phone #menuBtn { border-radius: 999px; padding: 8px 14px; }
+body.phone #hud { padding: 6px 9px; }
+body.phone section { margin: 8px; }
+#hud:empty, #status:empty { display: none; }
+body.phone #side header { padding-right: 100px; }

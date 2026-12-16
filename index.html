@@ -10,13 +10,13 @@
 <link rel="icon" href="assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css?v=889cab98">
+<link rel="stylesheet" href="style.css?v=74816e00">
 </head>
 <body>
 <div id="app">
   <aside id="side">
     <header>
-      <h1>Night Sky Planner</h1>
+      <h1><img src="assets/icons/icon-192.png" alt="" class="logo">Night Sky Planner</h1>
       <button id="redBtn" title="Red night mode for use in the field">Red mode</button>
     </header>
 
@@ -166,10 +166,12 @@
       <button id="menuBtn" title="Settings: place, date, camera, layers">☰ Settings</button>
       <div id="hud"></div>
       <div id="status"></div>
-      <button id="whatBtn" title="Click, then click anything in the sky (or just right-click it)">What is this?</button>
-      <button id="sysBtn" title="Leave the ground for Earth and the solar system (or scroll out past the widest lens)">Solar system</button>
-      <button id="playBtn" title="Play / pause time (Space)">▶</button>
-      <button id="eclBtn" title="The next total solar and lunar eclipses: click one to go there">Eclipses</button>
+      <div id="skyTools">
+        <button id="playBtn" title="Play / pause time (Space)">▶</button>
+        <button id="eclBtn" title="The next total solar and lunar eclipses: click one to go there"><span class="ic">◐</span>Eclipses</button>
+        <button id="sysBtn" title="Leave the ground for Earth and the solar system (or scroll out past the widest lens)"><span class="ic">☉</span>Solar system</button>
+        <button id="whatBtn" title="Click, then click anything in the sky (or just right-click it)"><span class="ic">⌖</span>What is this?</button>
+      </div>
       <div id="whatCard"></div>
       <div id="eclCard"></div>
     </div>
