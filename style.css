@@ -297,3 +297,7 @@ body.phone #lensBar button { min-height: 0; padding: 8px 10px; font-size: 13.5px
 #hud:hover { border-color: rgba(160,185,240,0.4); }
 /* The timeline takes its own touches, so a finger can slide along it. */
 #timeline { touch-action: none; user-select: none; -webkit-user-select: none; }
+/* Seven lenses, all on screen at once */
+#lensBar { overflow: visible; }
+body.phone #lensBar { display: flex; }
+body.phone #lensBar button { flex: 1 1 0; min-width: 0; padding: 8px 0; font-size: 13px; }

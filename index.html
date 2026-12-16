@@ -10,7 +10,7 @@
 <link rel="icon" href="assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css?v=dbe44259">
+<link rel="stylesheet" href="style.css?v=e1ac5bb3">
 </head>
 <body>
 <div id="app">
@@ -79,7 +79,8 @@
         <button id="rotZero" title="Straighten the frame">0°</button>
       </div>
       <div class="row"><input id="rotSlider" type="range" min="-90" max="90" step="0.5"></div>
-      <div class="readout small">Or drag the round ⟳ handle on the frame's corner; double-tap it to straighten.</div>
+      <div class="readout small">Or twist two fingers on the sky; tap the angle by the frame to straighten it.</div>
+      <div class="row"><label><input id="lensSnap" type="checkbox"> Pinch snaps to the nearest lens</label></div>
       <div class="row presets" id="lensPresets"></div>
       <div class="row">
         <label>Aperture f/ <input id="aperture" type="number" min="0.95" max="22" step="0.1"></label>
@@ -188,9 +189,9 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script>
-<script src="touch.js?v=61134b0e"></script>
+<script src="touch.js?v=32a49b6b"></script>
 <script src="remote.js?v=d117b1d8"></script>
-<script src="app.js?v=aaef1a10"></script>
+<script src="app.js?v=1c3ae5c3"></script>
 <script src="detail.js?v=79565a73"></script>
 <script src="explore.js?v=8513faeb"></script>
 <script src="poi.js?v=21e962ae"></script>

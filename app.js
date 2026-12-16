@@ -20,7 +20,7 @@ const SENSORS = {
   gfx:   { name: 'Medium format (43.8 × 32.9)',  w: 43.8, h: 32.9, pitch: 3.8 },
   one:   { name: '1-inch (13.2 × 8.8 mm)',       w: 13.2, h: 8.8,  pitch: 2.4 },
 };
-const LENS_PRESETS = [14, 20, 24, 35, 50, 85, 135, 200, 300, 600];
+const LENS_PRESETS = [14, 18, 55, 150, 300, 450, 600];
 const PLANETS = [
   ['Mercury', '#d9c7a8'], ['Venus', '#fff6dc'], ['Mars', '#ff9a6a'], ['Jupiter', '#f3dcb8'],
   ['Saturn', '#efd9a0'], ['Uranus', '#a8e3ea'], ['Neptune', '#8fb0ff'],
@@ -330,7 +330,7 @@ function view() {
   const fw = sw * k, fh = sh * k, cs = Math.cos(rr), sn = Math.sin(rr);
   const at = (x, y) => [W / 2 + x * cs - y * sn, H / 2 + x * sn + y * cs];   // frame coordinates (from its centre) to screen
   return { sw, sh, fw, fh, fx: (W - fw) / 2, fy: (H - fh) / 2, fpx: S.focal * k, rot: S.rot || 0, at,
-    corners: [at(-fw / 2, -fh / 2), at(fw / 2, -fh / 2), at(fw / 2, fh / 2), at(-fw / 2, fh / 2)], handle: at(fw / 2 + 4, -fh / 2 - 4),
+    corners: [at(-fw / 2, -fh / 2), at(fw / 2, -fh / 2), at(fw / 2, fh / 2), at(-fw / 2, fh / 2)], handle: at(fw / 2 - 30, -fh / 2 - 16),
     hfov: 2 * Math.atan(sw / 2 / S.focal) * R2D, vfov: 2 * Math.atan(sh / 2 / S.focal) * R2D,
     dfov: 2 * Math.atan(Math.hypot(sw, sh) / 2 / S.focal) * R2D };
 }
@@ -785,16 +785,14 @@ function drawFrame(c, V) {
     c.moveTo(x0, y0 + V.fh * i / 3); c.lineTo(-x0, y0 + V.fh * i / 3);
   }
   c.stroke(); c.restore();
-  // The rotate handle on the top-right corner: drag it to turn the frame, double-tap it to straighten.
-  const [hx, hy] = V.handle, hr = IS_TOUCH ? 11 : 8;
-  c.fillStyle = FRAME_ROT ? 'rgba(59,111,224,0.95)' : 'rgba(12,17,30,0.8)'; c.strokeStyle = 'rgba(160,190,255,0.85)'; c.lineWidth = 1.2;
-  c.beginPath(); c.arc(hx, hy, hr, 0, 6.2832); c.fill(); c.stroke();
-  c.strokeStyle = '#dfe8ff'; c.lineWidth = 1.4; c.beginPath(); c.arc(hx, hy, hr * 0.5, -2.4, 1.9); c.stroke();
-  const ea = 1.9, ex = hx + hr * 0.5 * Math.cos(ea), ey = hy + hr * 0.5 * Math.sin(ea);
-  c.fillStyle = '#dfe8ff'; c.beginPath(); c.moveTo(ex + 3, ey - 1); c.lineTo(ex - 2.5, ey - 2.5); c.lineTo(ex - 0.5, ey + 3); c.fill();
+  // Turned: the angle sits by the frame's top corner; tap it to straighten.
   if (V.rot) {
-    c.font = '11px Segoe UI'; c.textAlign = 'left'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,0.6)'; c.fillStyle = 'rgba(190,215,255,0.95)';
-    const t = `${V.rot > 0 ? '+' : ''}${(+V.rot).toFixed(1)}°`; c.strokeText(t, hx + hr + 4, hy + 4); c.fillText(t, hx + hr + 4, hy + 4);
+    const [hx, hy] = V.handle, t = `⟲ ${V.rot > 0 ? '+' : ''}${(+V.rot).toFixed(1)}°`;
+    c.font = '600 12px Segoe UI'; const tw = c.measureText(t).width;
+    c.fillStyle = 'rgba(12,17,30,0.78)'; c.strokeStyle = 'rgba(160,190,255,0.6)'; c.lineWidth = 1;
+    c.beginPath(); c.roundRect(hx - tw / 2 - 8, hy - 11, tw + 16, 22, 11); c.fill(); c.stroke();
+    c.fillStyle = '#cfe0ff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, hx, hy + 0.5);
+    c.textAlign = 'left'; c.textBaseline = 'alphabetic';
   }
   // The frame's field of view, on the frame itself.
   c.font = '12px Segoe UI'; c.textAlign = 'right'; c.textBaseline = 'bottom';
@@ -1180,7 +1178,7 @@ function endDrag() { if (!drag) return; drag = null; wrap.classList.remove('drag
 wrap.addEventListener('dragstart', e => e.preventDefault());
 wrap.addEventListener('selectstart', e => e.preventDefault());
 let FRAME_ROT = null, FRAME_TAP = 0;
-const onHandle = (x, y) => lastView && lastView.handle && Math.hypot(x - lastView.handle[0], y - lastView.handle[1]) < (IS_TOUCH ? 24 : 13);
+const onHandle = (x, y) => lastView && lastView.rot && Math.abs(x - lastView.handle[0]) < 40 && Math.abs(y - lastView.handle[1]) < (IS_TOUCH ? 20 : 13);
 function setRot(v) {
   v = ((v + 180) % 360 + 360) % 360 - 180;
   S.rot = +v.toFixed(1); if ($('rot')) { $('rot').value = S.rot; $('rotSlider').value = S.rot; }
@@ -1191,14 +1189,7 @@ wrap.addEventListener('pointerdown', e => {
   if (e.button !== 0) return;
   e.preventDefault();                                  // no text selection or browser drag-and-drop
   const [hx, hy] = skyXY(e);
-  if (onHandle(hx, hy)) {                              // turning the frame, not panning the sky
-    const now = performance.now();
-    if (now - FRAME_TAP < 350) { setRot(0); save(); FRAME_TAP = 0; return; }   // double-tap: straight again
-    FRAME_TAP = now;
-    FRAME_ROT = { a0: Math.atan2(hy - H / 2, hx - W / 2), r0: S.rot || 0 };
-    try { wrap.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-    requestRender(true); return;
-  }
+  if (onHandle(hx, hy)) { setRot(0); save(); requestRender(false); return; }   // the angle label: straighten the frame
   drag = { x: e.clientX, y: e.clientY, az: S.az, alt: S.alt };
   wrap.classList.add('dragging');
   fineToken++;
@@ -1206,17 +1197,10 @@ wrap.addEventListener('pointerdown', e => {
 });
 const skyXY = e => { const b = wrap.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
 wrap.addEventListener('pointermove', e => {
-  if (FRAME_ROT) {
-    const [x, y] = skyXY(e), a = Math.atan2(y - H / 2, x - W / 2);
-    let v = FRAME_ROT.r0 + (a - FRAME_ROT.a0) * R2D;
-    v = ((v + 180) % 360 + 360) % 360 - 180;
-    for (const s of [0, 45, -45, 90, -90, 180, -180]) if (Math.abs(v - s) < 2.5) v = s;   // a gentle pull to the usual angles
-    setRot(v); return;
-  }
   if (!drag) {                                         // hovering: a hand and the target's name over a clickable target
     if (WHAT_MODE) { wrap.style.cursor = 'help'; wrap.title = 'Click anything to find out what it is'; return; }
     const pt = skyXY(e);
-    if (onHandle(...pt)) { wrap.style.cursor = 'grab'; wrap.title = 'Drag to rotate the frame · double-click to straighten'; return; }
+    if (onHandle(...pt)) { wrap.style.cursor = 'pointer'; wrap.title = 'Click to straighten the frame'; return; }
     const ph = planetAt(...pt), o = ph ? null : S.show.dso ? dsoAt(...pt) : null;
     wrap.style.cursor = ph || o ? 'pointer' : '';
     wrap.title = ph ? (ph.kind === 'moon' ? `${ph.name}, moon of ${ph.planet}: click for details` : `${ph.name}: click to fly out and orbit it`)
@@ -1235,7 +1219,6 @@ wrap.addEventListener('pointermove', e => {
   requestRender(true);
 });
 wrap.addEventListener('pointerup', e => {
-  if (FRAME_ROT) { FRAME_ROT = null; save(); requestRender(false); return; }
   // A click (not a drag) takes you to what's under it; a right-click says what it is.
   const click = drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5;
   endDrag();
@@ -1274,7 +1257,19 @@ let WHAT_MODE = false;
 wrap.addEventListener('contextmenu', e => { e.preventDefault(); whatIs(...skyXY(e)); });
 for (const id of ['whatBtn', 'whatCard', 'sysBtn', 'menuBtn']) $(id).addEventListener('pointerdown', e => e.stopPropagation());
 $('menuBtn').addEventListener('click', () => toggleDrawer());
-addPinch(wrap, 0.0008, () => { drag = null; FRAME_ROT = null; wrap.classList.remove('dragging'); }, () => { if (LENS_SNAP) lensGo(lensNearest(S.focal)); });
+// Two fingers: pinch to zoom, twist to turn the frame. The twist waits for a deliberate 6 degrees, so a pinch doesn't tilt it.
+addPinch(wrap, 0.0008, () => { drag = null; wrap.classList.remove('dragging'); FRAME_ROT = { acc: 0, on: false, raw: S.rot || 0, f0: S.focal }; },
+  () => { const zoomed = FRAME_ROT && Math.abs(Math.log(S.focal / FRAME_ROT.f0)) > 0.01; if (FRAME_ROT && FRAME_ROT.on) save(); FRAME_ROT = null;
+    if (LENS_SNAP && zoomed) lensGo(lensNearest(S.focal)); },
+  da => {
+    const T = FRAME_ROT; if (!T) return;
+    T.acc += da; if (!T.on && Math.abs(T.acc) < 6) return;
+    if (!T.on) { T.on = true; da = T.acc; }
+    T.raw += da;
+    let v = ((T.raw + 180) % 360 + 360) % 360 - 180;
+    for (const s of [0, 45, -45, 90, -90, 180, -180]) if (Math.abs(v - s) < 3) v = s;   // a gentle pull to the usual angles
+    setRot(v);
+  });
 
 // The info box folds to one line when tapped, and stays the way you left it.
 $('hud').classList.toggle('mini', localStorage.getItem('nsp.hudMini') === '1');
@@ -1304,16 +1299,15 @@ function lensBarMark() {
 }
 (() => {
   const bar = document.createElement('div'); bar.id = 'lensBar';
-  bar.innerHTML = LENS_PRESETS.map(f => `<button data-f="${f}">${f}</button>`).join('') +
-    `<button id="lensSnap" title="Pinch settles on the nearest lens">Snap</button>`;
+  bar.innerHTML = LENS_PRESETS.map(f => `<button data-f="${f}">${f}</button>`).join('');
   wrap.appendChild(bar);
   for (const ev of ['pointerdown', 'mousedown', 'wheel', 'dblclick']) bar.addEventListener(ev, e => e.stopPropagation());
   bar.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.id === 'lensSnap') { LENS_SNAP = !LENS_SNAP; localStorage.setItem('nsp.snap', LENS_SNAP ? '1' : '0'); b.classList.toggle('on', LENS_SNAP); return; }
     lensGo(+b.dataset.f);
   });
-  $('lensSnap').classList.toggle('on', LENS_SNAP);
+  $('lensSnap').checked = LENS_SNAP;
+  $('lensSnap').addEventListener('change', () => { LENS_SNAP = $('lensSnap').checked; localStorage.setItem('nsp.snap', LENS_SNAP ? '1' : '0'); });
   lensBarMark();
 })();
 $('sysBtn').addEventListener('click', () => enterSpace('system'));
