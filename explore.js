@@ -29,7 +29,7 @@ function exBuild() {
   document.getElementById('exSpeed').addEventListener('keydown', e => e.stopPropagation());
   document.getElementById('exSys').onclick = () => { const n = EX.name; exitExplore(true); enterSpace(n); };
   const cv = document.getElementById('exCan');
-  cv.addEventListener('pointerdown', e => { try { cv.setPointerCapture(e.pointerId); } catch (err) {} EX.drag = [e.clientX, e.clientY, EX.lon, EX.lat]; });
+  cv.addEventListener('pointerdown', e => { document.getElementById('exTip').style.display = 'none'; try { cv.setPointerCapture(e.pointerId); } catch (err) {} EX.drag = [e.clientX, e.clientY, EX.lon, EX.lat]; });
   cv.addEventListener('pointermove', e => {
     if (EX.drag) {
       const [x0, y0, l0, b0] = EX.drag, k = 0.35 * D2R;
@@ -112,6 +112,7 @@ function exFaceEarth() {
 const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 function enterExplore(name) {
+  { const t = document.getElementById('exTip'); if (t) t.style.display = 'none'; }
   if (!PLANET_INFO[name] || !PTEX[name]) return;
   if (!document.getElementById('exWrap')) exBuild();
   EX.on = true; EX.name = name; EX.env = { date: currentDate() };
@@ -124,6 +125,7 @@ function enterExplore(name) {
   exDraw(true); exLoop();
 }
 function exitExplore(quiet) {
+  { const t = document.getElementById('exTip'); if (t) t.style.display = 'none'; }
   exPlaySet(false);
   EX.on = false; document.getElementById('exWrap').style.display = 'none'; if (!quiet) requestRender();
 }

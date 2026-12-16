@@ -244,7 +244,7 @@ function spBuild() {
   document.getElementById('spPlay').onclick = spTogglePlay;
   document.getElementById('spDay').addEventListener('input', e => spSetDay(+e.target.value));
   const cv = document.getElementById('spCan');
-  cv.addEventListener('pointerdown', e => { try { cv.setPointerCapture(e.pointerId); } catch (err) {} SP.drag = [e.clientX, e.clientY, SP.lon, SP.lat, false]; });
+  cv.addEventListener('pointerdown', e => { document.getElementById('spTip').style.display = 'none'; try { cv.setPointerCapture(e.pointerId); } catch (err) {} SP.drag = [e.clientX, e.clientY, SP.lon, SP.lat, false]; });
   cv.addEventListener('pointermove', e => {
     const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
     if (SP.drag) {
@@ -373,6 +373,7 @@ function spBlend(d) {
 function enterSpace(at) {
   if (SP.on) return;
   if (!document.getElementById('spWrap')) spBuild();
+  spHideTips();
   if (typeof EX !== 'undefined' && EX.on) exitExplore();
   SP.on = true; SP.focus = 'Earth'; SP.off = [0, 0, 0]; SP.t = A.MakeTime(currentDate()); SP.timeKey = +currentDate();
   [SP.lon, SP.lat] = spAngles(spHome(SP.t));
@@ -389,7 +390,13 @@ function enterSpace(at) {
   document.getElementById('spGo').value = SP.focus;
   spSyncYear(); spLoop();
 }
+// Close the tapped-object label (and the rover card, unless staying at Mars).
+function spHideTips(keepRover) {
+  const t = document.getElementById('spTip'); if (t) t.style.display = 'none';
+  const r = document.getElementById('spRover'); if (r && !keepRover) r.style.display = 'none';
+}
 function exitSpace(quiet) {
+  spHideTips();
   SP.on = false; SP.anim = null; spStopPlay();
   document.getElementById('spWrap').style.display = 'none';
   if (!quiet) { S.focal = Math.max(S.focal, 14); syncInputs(); save(); }
@@ -403,6 +410,7 @@ function spLand() {
 }
 function spFlyTo(name) {
   if (!SP_BODIES[name]) return;
+  spHideTips(name === 'Mars');                        // a label from where you were doesn't follow you
   if (!spPos(name, SP.t)) { document.getElementById('spInfo').textContent = `No position for ${name} at this date`; return; }
   const T0 = spTarget(), P1 = spPos(name, SP.t), sun = norm(spSub([0, 0, 0], P1));
   // Arrive on the sunlit side, a little above the plane, so the planet shows a fat crescent-to-gibbous phase.
