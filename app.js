@@ -230,7 +230,7 @@ function eclipseEnv(env, time) {
   const a = env.sunRadius, b = env.moonRadius, se = env.sunEnu, me = env.moonEnu;
   const d = Math.acos(clamp(se[0] * me[0] + se[1] * me[1] + se[2] * me[2], -1, 1)) * R2D;
   if (d < a + b && s > -3) {
-    const cover = circleOverlap(a, b, d) / (Math.PI * a * a), total = d <= b - a, annular = d <= a - b;
+    const cover = clamp(circleOverlap(a, b, d) / (Math.PI * a * a), 0, 1), total = d <= b - a, annular = d <= a - b;
     const left = total ? 2e-5 : Math.max(1 - cover, 2e-5), k = clamp(Math.log10(1 / left) / 4.7);
     env.solar = { cover, total, annular, d, left };
     env.sunAltEff = s - k * (s + 10);
