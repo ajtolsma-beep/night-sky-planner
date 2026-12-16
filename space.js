@@ -244,7 +244,9 @@ function spBuild() {
       if (Math.abs(e.clientX - x0) + Math.abs(e.clientY - y0) > 4) SP.drag[4] = true;
       if (!SP.drag[4]) return;
       SP.anim = null;
-      const k = 0.3 * D2R;
+      // Close to a planet, slow the spin so the ground moves with your finger instead of racing past it:
+      // full speed from three radii out, slowing in step with your height above the surface.
+      const Rf = (SP_BODIES[SP.focus] || {}).R || 1, k = 0.3 * D2R * clamp((SP.d - Rf) / (2 * Rf), 0.0015, 1);
       SP.lon = l0 - (e.clientX - x0) * k; SP.lat = clamp(b0 + (e.clientY - y0) * k, -88 * D2R, 88 * D2R);
       spDraw(false); return;
     }
