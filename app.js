@@ -139,7 +139,7 @@ function starLabel(st) {
 // ---------------------------------------------------------------- the target
 // Whatever was last clicked to frame it. Its name sits on top of the frame, and the view follows it as time runs
 // (play, the time slider, the timeline, a date change). Panning or aiming any other way lets it go.
-let TARGET = null;
+let TARGET = null, PIN_MOMENT = false;   // PIN_MOMENT: set by an eclipse jump, so moving the camera keeps that moment
 function targetAim(env) {
   const T = TARGET; if (!T) return null;
   if (T.body === 'Moon') return env.moonEnu ? enu2altaz(env.moonEnu) : null;
@@ -1292,9 +1292,14 @@ function updateMapOverlay(env, V) {
   ray(env.moon, moonLine); ray(env.gc, gcLine); ray(env.sun, sunLine);
 }
 function placeCamera(lat, lon) {
-  const oldZone = Math.round(S.lon / 15);
+  const oldZone = Math.round(S.lon / 15), moment = currentDate();
   S.lat = +lat.toFixed(6); S.lon = +(((lon + 540) % 360) - 180).toFixed(6);
-  if (Math.round(S.lon / 15) !== oldZone) S.tz = Math.round(S.lon / 15);
+  if (Math.round(S.lon / 15) !== oldZone) {
+    S.tz = Math.round(S.lon / 15);
+    // After a jump to an event (an eclipse), moving keeps the same moment, shown in the new zone's clock. Otherwise
+    // the clock time stays (tonight at 22:00 is still 22:00 wherever you plan it).
+    if (PIN_MOMENT && typeof eclSetTime === 'function') eclSetTime(moment);
+  }
   marker.setLatLng([S.lat, S.lon]);
   S.horizon = null; S.groundElev = null; BLD.hor = null; BLD.feats = []; BLD.note = ''; drawBldMap();
   $('terrainInfo').textContent = 'Terrain: loading…';
@@ -1364,7 +1369,7 @@ for (const f of LENS_PRESETS) { const b = document.createElement('button'); b.te
 $('lat').addEventListener('change', () => { const v = +$('lat').value; if (!isNaN(v)) { placeCamera(v, S.lon); map.panTo([S.lat, S.lon]); } });
 $('lon').addEventListener('change', () => { const v = +$('lon').value; if (!isNaN(v)) { placeCamera(S.lat, v); map.panTo([S.lat, S.lon]); } });
 $('eye').addEventListener('change', () => { const v = +$('eye').value; if (!isNaN(v)) { S.eye = v; save(); computeHorizon(); } });
-$('date').addEventListener('change', () => { if ($('date').value) { S.date = $('date').value; needNight = true; requestRender(); } });
+$('date').addEventListener('change', () => { if ($('date').value) { PIN_MOMENT = false; S.date = $('date').value; needNight = true; requestRender(); } });
 bindNum('tz', 'tz', () => { needNight = true; syncInputs(); });
 $('time').addEventListener('input', () => { S.minutes = +$('time').value; requestRender(true); });
 // Move the planner's clock forward, rolling into the next night at noon.
@@ -1400,7 +1405,7 @@ document.addEventListener('keydown', e => {
   if (e.code !== 'Space' || e.target.closest('input, select, textarea, button')) return;
   e.preventDefault(); playSet(!PLAY.on);
 });
-$('nowBtn').onclick = () => {
+$('nowBtn').onclick = () => { PIN_MOMENT = false;
   const local = new Date(Date.now() + S.tz * 3600000);
   if (local.getUTCHours() < 12) local.setUTCDate(local.getUTCDate() - 1);
   S.date = local.toISOString().slice(0, 10);

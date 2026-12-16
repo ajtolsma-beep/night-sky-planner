@@ -61,7 +61,7 @@ function eclGo(kind, i) {
     const spot = eclLunarSpot(e.peak);
     if (spot) { placeCamera(spot.lat, spot.lon); map.setView([S.lat, S.lon], 6); where = spot.n; } else where = 'your spot';
   }
-  eclSetTime(e.peak.date);
+  eclSetTime(e.peak.date); PIN_MOMENT = true;
   const env = computeEnv(currentDate()), body = kind === 'solar' ? env.sun : env.moon;
   S.az = +body.az.toFixed(3); S.alt = +(body.alt + refr(body.alt)).toFixed(3);
   S.focal = kind === 'solar' ? 400 : 800;
