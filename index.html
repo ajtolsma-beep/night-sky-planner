@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Night Sky Planner</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07090f">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <header>
+      <h1>Night Sky Planner</h1>
+      <button id="redBtn" title="Red night mode for use in the field">Red mode</button>
+    </header>
+
+    <div id="map"></div>
+    <div class="hint">Click the map to place the camera. Drag the pin to move it. Right-click a spot to aim the camera at it.</div>
+
+    <section>
+      <h2>Location</h2>
+      <div class="row">
+        <input id="search" type="text" placeholder="Search a place…">
+        <button id="searchBtn">Go</button>
+      </div>
+      <div class="row">
+        <label>Lat <input id="lat" type="number" step="0.0001"></label>
+        <label>Lon <input id="lon" type="number" step="0.0001"></label>
+      </div>
+      <div class="row">
+        <label>Camera height above ground (m) <input id="eye" type="number" step="0.1" min="0"></label>
+      </div>
+      <div class="readout" id="terrainInfo">Terrain: —</div>
+    </section>
+
+    <section>
+      <h2>Date and time</h2>
+      <div class="row">
+        <label>Night of <input id="date" type="date"></label>
+        <label>UTC offset <input id="tz" type="number" step="0.5" min="-12" max="14"></label>
+        <button id="nowBtn">Now</button>
+      </div>
+      <div class="readout small" id="tzNote"></div>
+      <div class="row">
+        <input id="time" type="range" min="0" max="1440" step="5">
+      </div>
+      <div class="row">
+        <button id="playTime" title="Play: time runs forward (Space)">▶ Play</button>
+        <select id="playSpeed" title="How fast time runs">
+          <option value="0.0166667" selected>Real time</option>
+          <option value="1">1 min per second</option>
+          <option value="10">10 min per second</option>
+          <option value="60">1 hour per second</option>
+          <option value="1440">1 day per second</option>
+        </select>
+      </div>
+      <div class="readout" id="timeReadout"></div>
+      <div class="readout small">Arrow keys step 10 min (Shift: 1 h). Click the timeline under the sky view to jump.</div>
+    </section>
+
+    <section>
+      <h2>Camera and lens</h2>
+      <div class="row">
+        <label>Sensor <select id="sensor"></select></label>
+      </div>
+      <div class="row">
+        <label>Focal length (mm) <input id="focal" type="number" min="4" max="250000" step="1"></label>
+        <label><input id="portrait" type="checkbox"> Portrait</label>
+      </div>
+      <div class="row"><input id="focalSlider" type="range" min="0" max="1000" step="1"></div>
+      <div class="row presets" id="lensPresets"></div>
+      <div class="row">
+        <label>Aperture f/ <input id="aperture" type="number" min="0.95" max="22" step="0.1"></label>
+        <label>Pixel pitch (µm) <input id="pitch" type="number" min="1" max="10" step="0.1"></label>
+      </div>
+    </section>
+
+    <section>
+      <h2>Aim</h2>
+      <div class="row">
+        <label>Heading (azimuth °) <input id="az" type="number" min="0" max="360" step="0.5"></label>
+        <label>Tilt (°) <input id="alt" type="number" min="-30" max="90" step="0.5"></label>
+      </div>
+      <div class="row"><input id="azSlider" type="range" min="0" max="360" step="0.5"></div>
+      <div class="row"><input id="altSlider" type="range" min="-30" max="90" step="0.5"></div>
+      <div class="row">
+        <button id="aimGC">Aim at Milky Way core</button>
+        <button id="aimMoon">Aim at Moon</button>
+      </div>
+      <div class="row">
+        <label>Target <select id="target"><option value="">Aim and frame a target…</option></select></label>
+      </div>
+      <div class="readout small">Drag the sky view to pan. Scroll on it to zoom the lens.</div>
+    </section>
+
+    <section>
+      <h2>Sky</h2>
+      <div class="row">
+        <label>Sky darkness (Bortle <span id="bortleVal"></span>) <input id="bortle" type="range" min="1" max="9" step="1"></label>
+      </div>
+      <div class="readout small" id="bortleNote"></div>
+      <div class="row">
+        <label>Look <select id="look">
+          <option value="photo">Photo (long exposure)</option>
+          <option value="visual">Naked eye</option>
+        </select></label>
+      </div>
+    </section>
+
+    <section>
+      <h2>Show</h2>
+      <div class="checks">
+        <label><input type="checkbox" data-show="stars"> Stars</label>
+        <label><input type="checkbox" data-show="lines"> Constellations</label>
+        <label><input type="checkbox" data-show="mw"> Milky Way</label>
+        <label><input type="checkbox" data-show="planets"> Planets</label>
+        <label><input type="checkbox" data-show="dso"> Deep-sky targets</label>
+        <label><input type="checkbox" data-show="labels"> Labels</label>
+        <label><input type="checkbox" data-show="grid"> Alt/az grid</label>
+        <label><input type="checkbox" data-show="terrain"> Terrain horizon</label>
+        <label><input type="checkbox" data-show="spots"> Photo spots on map</label>
+      </div>
+      <label class="nightRow">Planet night side <input type="range" class="nightSlider" min="0" max="100" step="1"> <span class="nightVal"></span></label>
+    </section>
+
+    <section>
+      <h2>Google 3D</h2>
+      <div class="row">
+        <label>Google Maps API key <input id="gkey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key"></label>
+      </div>
+      <div class="row">
+        <label><input id="g3d" type="checkbox"> Show Google photorealistic 3D</label>
+      </div>
+      <div class="readout small" id="g3dStatus">Off. The key stays in this browser only.</div>
+      <details class="small">
+        <summary>Getting a key</summary>
+        In Google Cloud Console: pick or create a project with billing on, enable the <b>Map Tiles API</b>, then create an API key under Credentials.
+        Restrict it to the Map Tiles API and to the website <code>http://127.0.0.1:8137/*</code>. Google gives a free monthly allowance; check their pricing page.
+      </details>
+    </section>
+    <section>
+      <details>
+        <summary>Credits and sources</summary>
+        <div class="small credits">
+          <p><b>Sky:</b> Milky Way panorama from NASA/Goddard SVS Deep Star Maps 2020. Close-up sky photos: DSS2 colour and Mellinger colour surveys via CDS (Strasbourg) HiPS. Stars: d3-celestial data and Gaia DR3 (ESA, via VizieR). "What is this?": SIMBAD (CDS).</p>
+          <p><b>Moon and planets:</b> Moon: NASA LRO / SVS CGI Moon Kit. Planet maps: Solar System Scope (CC BY 4.0, solarsystemscope.com). Jupiter: Cassini PIA07782 (NASA/JPL/Space Science Institute/University of Arizona). Saturn map and ring profile created by Björn Jónsson (bjj.mmedia.is), from Cassini and Voyager data. Pluto: New Horizons global mosaic (NASA/JHUAPL/SwRI).</p>
+          <p><b>Earth:</b> NASA Earth Observatory Blue Marble Next Generation and Black Marble 2016; NASA GIBS VIIRS Black Marble tiles.</p>
+          <p><b>Positions:</b> Astronomy Engine (Don Cross). Moons: JPL planetary satellite mean elements and physical parameters, phased to JPL Horizons. Spacecraft: JPL Horizons.</p>
+          <p><b>Maps:</b> Esri World Imagery, OpenTopoMap (© OpenStreetMap contributors, SRTM), AWS Terrain Tiles, Nominatim place search (OpenStreetMap). Light pollution and Bortle class: David Lorenz, Light Pollution Atlas 2022 (from VIIRS).</p>
+        </div>
+      </details>
+    </section>
+  </aside>
+
+  <main>
+    <div id="skyWrap">
+      <canvas id="sky"></canvas>
+      <div id="cesium"></div>
+      <canvas id="overlay"></canvas>
+      <button id="menuBtn" title="Settings: place, date, camera, layers">☰ Settings</button>
+      <div id="hud"></div>
+      <div id="status"></div>
+      <button id="whatBtn" title="Click, then click anything in the sky (or just right-click it)">What is this?</button>
+      <button id="sysBtn" title="Leave the ground for Earth and the solar system (or scroll out past the widest lens)">Solar system</button>
+      <button id="playBtn" title="Play / pause time (Space)">▶</button>
+      <button id="eclBtn" title="The next total solar and lunar eclipses: click one to go there">Eclipses</button>
+      <div id="whatCard"></div>
+      <div id="eclCard"></div>
+    </div>
+    <canvas id="timeline"></canvas>
+    <div id="info"></div>
+  </main>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script>
+<script src="touch.js"></script>
+<script src="remote.js"></script>
+<script src="app.js"></script>
+<script src="detail.js"></script>
+<script src="explore.js"></script>
+<script src="poi.js"></script>
+<script src="space.js"></script>
+<script src="eclipse.js"></script>
+<script src="lp.js"></script>
+<script>
+  phoneLayout(); PHONE.addEventListener('change', phoneLayout);
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost'))
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>

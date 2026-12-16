@@ -1,0 +1,182 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #07090f; color: #d6dbe6; font: 13px/1.4 "Segoe UI", system-ui, sans-serif; }
+body.red { filter: grayscale(1) sepia(1) saturate(7) hue-rotate(-45deg) brightness(.55); }
+
+#app { display: grid; grid-template-columns: 400px 1fr; height: 100vh; }
+
+#side { overflow-y: auto; border-right: 1px solid #1c2233; background: #0b0e17; }
+#side header { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; }
+#side h1 { font-size: 16px; margin: 0; font-weight: 600; letter-spacing: .3px; }
+#map { height: 300px; }
+.hint { padding: 6px 14px; color: #8a93a8; font-size: 12px; border-bottom: 1px solid #1c2233; }
+
+section { padding: 10px 14px; border-bottom: 1px solid #1c2233; }
+section h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: #7f8cab; margin: 0 0 8px; font-weight: 600; }
+.row { display: flex; gap: 8px; align-items: flex-end; margin-bottom: 6px; flex-wrap: wrap; }
+.row label { display: flex; flex-direction: column; gap: 2px; color: #9aa3b8; font-size: 12px; flex: 1; min-width: 110px; }
+.row label:has(input[type=checkbox]) { flex-direction: row; align-items: center; flex: 0; min-width: 0; white-space: nowrap; }
+.row input[type=range] { width: 100%; }
+input, select, button { background: #131828; color: #dfe4ee; border: 1px solid #283049; border-radius: 4px; padding: 4px 6px; font: inherit; }
+input[type=checkbox] { padding: 0; }
+input:focus, select:focus { outline: 1px solid #4b6cc7; }
+#search { flex: 1; }
+button { cursor: pointer; }
+button:hover { background: #1c2340; }
+.presets button { padding: 2px 7px; font-size: 12px; }
+.readout { color: #c3cadb; margin: 2px 0; }
+.small { font-size: 11.5px; color: #7f889d; }
+.checks { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
+.checks label { display: flex; gap: 6px; align-items: center; color: #b8c0d3; }
+
+main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+#skyWrap { position: relative; flex: 1; min-height: 0; overflow: hidden; cursor: grab; }
+#skyWrap:active { cursor: grabbing; }
+#sky, #overlay { position: absolute; left: 0; top: 0; display: block; pointer-events: none; }
+#cesium { position: absolute; inset: 0; pointer-events: none; display: none; }
+#cesium.on { display: block; }
+#cesium .cesium-viewer-bottom { pointer-events: auto; }
+details { margin-top: 4px; }
+details summary { cursor: pointer; color: #9aa3b8; }
+code { color: #ffd58a; }
+#hud { position: absolute; left: 12px; top: 10px; pointer-events: none; text-shadow: 0 1px 3px #000; font-size: 13px; }
+#hud b { color: #fff; }
+#status { position: absolute; right: 12px; top: 10px; max-width: 45%; text-align: right; pointer-events: none; color: #ffcf6e; text-shadow: 0 1px 3px #000; }
+#timeline { width: 100%; height: 74px; display: block; cursor: pointer; border-top: 1px solid #1c2233; }
+#info { padding: 8px 14px 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 4px 24px; border-top: 1px solid #1c2233; background: #0b0e17; }
+#info div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#info .k { color: #7f8cab; }
+.leaflet-container { background: #111; }
+
+/* The sky view pans by dragging: no text selection, no browser drag-and-drop, a grab cursor. */
+#skyWrap { cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; -webkit-user-drag: none; }
+#skyWrap.dragging, #skyWrap.dragging * { cursor: grabbing; }
+#skyWrap canvas, #skyWrap img { -webkit-user-drag: none; }
+
+/* What is this? */
+#whatBtn { position: absolute; right: 12px; bottom: 26px; z-index: 5; padding: 5px 10px; border-radius: 4px; border: 1px solid #3a4660;
+  background: rgba(14,18,28,0.85); color: #cfd8ea; font: 12px system-ui, sans-serif; cursor: pointer; }
+#whatBtn.on { background: #2b5fa8; color: #fff; border-color: #6c9be0; }
+#whatCard { display: none; position: absolute; z-index: 6; width: 320px; max-height: 70%; overflow: auto; padding: 8px 10px;
+  background: rgba(12,16,26,0.94); border: 1px solid #34405a; border-radius: 6px; color: #d6deee; font: 12px system-ui, sans-serif;
+  box-shadow: 0 4px 18px rgba(0,0,0,0.6); cursor: default; user-select: text; -webkit-user-select: text; }
+#whatCard .whead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-bottom: 6px; }
+#whatCard .whead span { color: #8b97ad; font-size: 11px; flex-basis: 100%; }
+#whatCard .wclose { position: absolute; right: 6px; top: 4px; background: none; border: 0; color: #9aa6bd; font-size: 16px; cursor: pointer; }
+#whatCard .wrow { padding: 5px 0; border-top: 1px solid #26304a; }
+#whatCard .wname { color: #fff; font-weight: 600; }
+#whatCard .wsub { color: #a9b4c9; margin: 1px 0 3px; }
+#whatCard .wlinks a { color: #7fb2ff; margin-right: 10px; text-decoration: none; }
+#whatCard .wlinks a:hover { text-decoration: underline; }
+#whatCard .wnote { color: #8b97ad; padding-top: 5px; font-style: italic; }
+
+/* Orbit view */
+#exWrap { display: none; position: absolute; inset: 0; z-index: 8; background: #000; }
+#exCan { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+#exCan:active { cursor: grabbing; }
+#exBar { position: absolute; left: 10px; top: 8px; right: 10px; display: flex; align-items: center; gap: 12px; color: #cfd8ea;
+  font: 13px system-ui, sans-serif; text-shadow: 0 1px 3px #000; pointer-events: none; }
+#exBar button { pointer-events: auto; padding: 5px 10px; border-radius: 4px; border: 1px solid #3a4660; background: rgba(14,18,28,0.85);
+  color: #cfd8ea; font: 12px system-ui, sans-serif; cursor: pointer; }
+#exBar b { color: #fff; font-size: 15px; }
+#exBar #exEarth { margin-left: auto; }
+#exHint { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; color: #7f8aa0; font: 12px system-ui, sans-serif; pointer-events: none; }
+#exTip { display: none; position: absolute; padding: 5px 8px; background: rgba(12,16,26,0.94); border: 1px solid #34405a; border-radius: 4px;
+  color: #d6deee; font: 12px system-ui, sans-serif; pointer-events: none; white-space: nowrap; }
+
+.nightRow { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; }
+.nightRow input, #exNight input { flex: 1; min-width: 80px; }
+#exNight { pointer-events: auto; display: flex; align-items: center; gap: 6px; margin-left: auto; font-size: 12px; color: #cfd8ea; }
+#exNight input { width: 120px; flex: none; }
+#exBar #exEarth { margin-left: 0; }
+
+/* Photo spots on the map */
+.spotPop { font: 12px system-ui, sans-serif; }
+.spotPop .spotSub { color: #666; margin: 2px 0 6px; }
+.spotPop .spotImg { width: 100%; border-radius: 3px; display: block; margin-bottom: 6px; }
+.spotPop .spotGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 6px 0 2px; }
+.spotPop .spotGrid img { width: 100%; height: 64px; object-fit: cover; border-radius: 3px; display: block; }
+.spotPop .spotBtns { display: flex; align-items: center; gap: 10px; }
+.spotPop .spotBtns button { padding: 4px 8px; border-radius: 4px; border: 1px solid #2b5fa8; background: #2b5fa8; color: #fff; cursor: pointer; font: 12px system-ui, sans-serif; }
+
+/* Space view */
+#spWrap { display: none; position: absolute; inset: 0; z-index: 9; background: #000; }
+#spCan { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+#spCan:active { cursor: grabbing; }
+#spBar { position: absolute; left: 10px; top: 8px; right: 10px; display: flex; align-items: center; gap: 12px; color: #cfd8ea;
+  font: 13px system-ui, sans-serif; pointer-events: none; flex-wrap: wrap; }
+#spBar b { color: #fff; font-size: 15px; }
+#spBar button, #spBar select, #spYear button { pointer-events: auto; padding: 5px 10px; border-radius: 4px; border: 1px solid #3a4660;
+  background: rgba(14,18,28,0.85); color: #dfe6f3; font: 12px system-ui, sans-serif; cursor: pointer; }
+#spBar .spGo { margin-left: auto; pointer-events: auto; }
+#spYear { position: absolute; left: 50%; transform: translateX(-50%); bottom: 30px; display: flex; align-items: center; gap: 10px;
+  width: min(560px, 80%); color: #cfd8ea; font: 12px system-ui, sans-serif; }
+#spYear input { flex: 1; }
+#spYear span { min-width: 150px; text-align: right; }
+#spHint { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; color: #7f8aa0; font: 12px system-ui, sans-serif; pointer-events: none; }
+#spTip { display: none; position: absolute; padding: 5px 8px; background: rgba(12,16,26,0.94); border: 1px solid #34405a; border-radius: 4px;
+  color: #dfe6f3; font: 12px system-ui, sans-serif; pointer-events: none; z-index: 2; }
+#sysBtn { position: absolute; right: 112px; bottom: 26px; z-index: 5; padding: 5px 10px; border-radius: 4px; border: 1px solid #3a4660;
+  background: rgba(14,18,28,0.85); color: #cfd8ea; font: 12px system-ui, sans-serif; cursor: pointer; }
+
+/* Eclipses */
+#eclBtn { position: absolute; right: 216px; bottom: 26px; z-index: 5; padding: 5px 10px; border-radius: 4px; border: 1px solid #3a4660;
+  background: rgba(14,18,28,0.85); color: #cfd8ea; font: 12px system-ui, sans-serif; cursor: pointer; }
+#eclBtn.on { background: #2b5fa8; color: #fff; border-color: #6c9be0; }
+#eclCard { display: none; position: absolute; right: 12px; bottom: 60px; z-index: 6; width: 340px; max-height: 70%; overflow: auto; padding: 8px 10px;
+  background: rgba(12,16,26,0.94); border: 1px solid #34405a; border-radius: 6px; color: #d6deee; font: 12px system-ui, sans-serif;
+  box-shadow: 0 4px 18px rgba(0,0,0,0.6); }
+#eclCard h4 { margin: 6px 0 4px; font-size: 12px; color: #fff; }
+#eclCard .erow { padding: 5px 6px; border-top: 1px solid #26304a; cursor: pointer; border-radius: 3px; }
+#eclCard .erow:hover { background: #1c2740; }
+#eclCard .erow b { color: #fff; font-weight: 600; }
+#eclCard .erow span { display: block; color: #a9b4c9; }
+#eclCard .eclose { position: absolute; right: 6px; top: 4px; background: none; border: 0; color: #9aa6bd; font-size: 16px; cursor: pointer; }
+#eclCard .enote { color: #8b97ad; font-style: italic; padding-top: 5px; }
+
+/* Play time */
+#playBtn { position: absolute; right: 300px; bottom: 26px; z-index: 5; width: 34px; padding: 5px 0; border-radius: 4px; border: 1px solid #3a4660;
+  background: rgba(14,18,28,0.85); color: #cfd8ea; font: 12px system-ui, sans-serif; cursor: pointer; }
+#playBtn.on, #playTime.on { background: #2b5fa8; color: #fff; border-color: #6c9be0; }
+#exBar select { pointer-events: auto; padding: 4px 6px; border-radius: 4px; border: 1px solid #3a4660; background: rgba(14,18,28,0.85); color: #cfd8ea; font: 12px system-ui, sans-serif; }
+#exPlay.on { background: #2b5fa8; color: #fff; border-color: #6c9be0; }
+#exBar { flex-wrap: wrap; row-gap: 6px; }
+#exBar button, #exBar select, #exBar label { white-space: nowrap; }
+#exInfo { order: 10; flex-basis: 100%; font-size: 12px; color: #aab6cc; }
+
+/* ---------------------------------------------------------------- phones (and narrow windows) */
+#menuBtn { display: none; }
+body.phone #app { display: block; height: 100dvh; }
+body.phone main { height: 100dvh; }
+body.phone #menuBtn { display: block; position: absolute; left: 10px; top: calc(8px + env(safe-area-inset-top)); z-index: 7; padding: 8px 12px;
+  border-radius: 6px; border: 1px solid #3a4660; background: rgba(14,18,28,0.88); color: #dfe6f3; font: 14px system-ui, sans-serif; }
+body.phone #hud { top: calc(54px + env(safe-area-inset-top)); left: 10px; font-size: 12px; }
+body.phone #status { top: calc(10px + env(safe-area-inset-top)); max-width: 55%; font-size: 12px; }
+/* The settings drawer slides over the sky from the left. */
+body.phone #side { position: fixed; z-index: 20; left: 0; top: 0; bottom: 0; width: min(92vw, 420px); transform: translateX(-102%);
+  transition: transform .22s ease; box-shadow: 4px 0 24px rgba(0,0,0,0.7); padding-top: env(safe-area-inset-top); padding-bottom: 40px; }
+body.phone.drawer #side { transform: none; }
+body.phone.drawer #menuBtn { position: fixed; left: auto; right: 10px; z-index: 21; }
+body.phone #map { height: 240px; }
+body.phone #info { display: block; padding: 8px 14px; border-top: 0; border-bottom: 1px solid #1c2233; }
+body.phone #info div { white-space: normal; }
+body.phone #timeline { height: 58px; }
+/* Bigger touch targets. */
+body.phone input, body.phone select, body.phone button { min-height: 34px; font-size: 14px; }
+body.phone input[type=checkbox] { min-height: 0; width: 20px; height: 20px; }
+body.phone input[type=range] { height: 30px; }
+/* The sky's buttons stack on the right edge instead of a row that runs off the screen. */
+body.phone #whatBtn, body.phone #sysBtn, body.phone #eclBtn, body.phone #playBtn { right: 10px; left: auto; width: auto; min-width: 46px; padding: 7px 10px; font-size: 13px; }
+body.phone #playBtn { bottom: 14px; }
+body.phone #whatBtn { bottom: 58px; }
+body.phone #eclBtn { bottom: 102px; }
+body.phone #sysBtn { bottom: 146px; }
+body.phone #eclCard, body.phone #whatCard { left: 8px !important; right: 8px; width: auto; bottom: 60px; max-height: 62%; }
+body.phone #whatCard { top: auto !important; }
+/* Space and moons views: bars wrap, the year slider fits. */
+body.phone #spBar, body.phone #exBar { flex-wrap: wrap; row-gap: 6px; top: calc(8px + env(safe-area-inset-top)); }
+body.phone #spBar .spGo { margin-left: 0; }
+body.phone #spYear { width: calc(100% - 20px); bottom: 16px; }
+body.phone #spYear span { min-width: 0; font-size: 11px; }
+body.phone #exHint, body.phone #spHint { display: none; }
+
+.credits p { margin: 6px 0; line-height: 1.45; }
