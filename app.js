@@ -1164,7 +1164,8 @@ function drawTimeline() {
   if (tl.width !== Math.round(w * dpr) || tl.height !== Math.round(h * dpr)) { tl.width = Math.round(w * dpr); tl.height = Math.round(h * dpr); }
   const c = tctx; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
   if (!NIGHT) return;
-  const N = NIGHT, x = i => i / (NS - 1) * w, top = 16, bot = h - 16;
+  const phone = document.body.classList.contains('phone');
+  const N = NIGHT, x = i => i / (NS - 1) * w, top = phone ? 4 : 16, bot = h - 16;
   for (let i = 0; i < NS - 1; i++) {
     const s = N.sun[i];
     c.fillStyle = s > 0 ? '#5d86bd' : s > -6 ? '#3a5584' : s > -12 ? '#233159' : s > -18 ? '#141b36' : '#05070f';
@@ -1189,10 +1190,10 @@ function drawTimeline() {
     if (!pen) { c.moveTo(x(i), y); pen = true; } else c.lineTo(x(i), y);
   }
   c.stroke();
-  c.font = '11px Segoe UI'; c.textAlign = 'center'; c.fillStyle = '#8a93a8';
-  for (let m = 0; m <= 1440; m += 120) { const t = (12 + m / 60) % 24; c.fillText(String(t).padStart(2, '0') + ':00', m / 1440 * w, h - 3); }
+  c.font = phone ? '12px system-ui' : '11px Segoe UI'; c.textAlign = 'center'; c.fillStyle = '#8a93a8';
+  for (let m = phone ? 180 : 0; m <= (phone ? 1260 : 1440); m += phone ? 180 : 120) { const t = (12 + m / 60) % 24; c.fillText(String(t).padStart(2, '0') + ':00', clamp(m / 1440 * w, 18, w - 18), h - 3); }
   c.textAlign = 'left'; c.fillStyle = '#8a93a8';
-  c.fillText('Top: Moon up, then clouds (brighter = cloudier) · line: Galactic Center altitude · bottom: dark sky (teal), core in dark sky (gold)', 6, 11);
+  if (!phone) c.fillText('Top: Moon up, then clouds (brighter = cloudier) · line: Galactic Center altitude · bottom: dark sky (teal), core in dark sky (gold)', 6, 11);
   const cx = S.minutes / 1440 * w;
   c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.moveTo(cx, top - 2); c.lineTo(cx, bot + 2); c.stroke();
 }
@@ -1201,11 +1202,44 @@ function timelineSet(e) {
   S.minutes = Math.round(clamp((e.clientX - r.left) / r.width) * 1440 / 5) * 5;
   syncInputs(); requestRender(true);
 }
-let tlDrag = false;
-tl.addEventListener('pointerdown', e => { tlDrag = true; try { tl.setPointerCapture(e.pointerId); } catch (err) {} timelineSet(e); });
-tl.addEventListener('pointermove', e => { if (tlDrag) timelineSet(e); });
-tl.addEventListener('pointerup', () => { tlDrag = false; });
-tl.addEventListener('pointercancel', () => { tlDrag = false; });
+// Desktop: the time follows the pointer. Phone (touch): the strip is a jog wheel. A tap jumps to that time; a drag
+// moves the time by how far the finger slides (one screen width = 4 hours), so it can be set to the minute. A bubble
+// above the strip shows the time while the finger hides it, and the phone ticks at each hour.
+let tlDrag = null;
+const tlBub = document.createElement('div'); tlBub.id = 'tlBubble'; document.body.appendChild(tlBub);
+function tlBubble(show) {
+  if (!show) { tlBub.style.display = 'none'; return; }
+  const r = tl.getBoundingClientRect(), m = (720 + Math.round(S.minutes)) % 1440;
+  tlBub.textContent = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  tlBub.style.display = 'block';
+  tlBub.style.left = clamp(r.left + S.minutes / 1440 * r.width, r.left + 34, r.right - 34) + 'px';
+  tlBub.style.top = (r.top - 44) + 'px';
+}
+tl.addEventListener('pointerdown', e => {
+  const touch = e.pointerType !== 'mouse';
+  tlDrag = { touch, x: e.clientX, m: S.minutes, moved: false, hour: Math.floor(S.minutes / 60) };
+  try { tl.setPointerCapture(e.pointerId); } catch (err) {}
+  if (!touch) timelineSet(e); else tlBubble(true);
+});
+tl.addEventListener('pointermove', e => {
+  const d = tlDrag; if (!d) return;
+  if (!d.touch) { timelineSet(e); return; }
+  const dx = e.clientX - d.x;
+  if (!d.moved && Math.abs(dx) < 6) return;
+  d.moved = true;
+  S.minutes = Math.round(clamp(d.m + dx / window.innerWidth * 240, 0, 1440));
+  const hr = Math.floor(S.minutes / 60);
+  if (hr !== d.hour) { d.hour = hr; if (navigator.vibrate) try { navigator.vibrate(6); } catch (err) {} }
+  syncInputs(); requestRender(true); tlBubble(true);
+});
+function tlEnd(e, cancel) {
+  const d = tlDrag; tlDrag = null; if (!d) return;
+  if (d.touch && !d.moved && !cancel) timelineSet(e);
+  if (d.touch) { tlBubble(true); setTimeout(() => { if (!tlDrag) tlBubble(false); }, 700); }
+  save();
+}
+tl.addEventListener('pointerup', e => tlEnd(e, false));
+tl.addEventListener('pointercancel', e => tlEnd(e, true));
 
 // ---------------------------------------------------------------- map
 const map = L.map('map', { zoomControl: true }).setView([S.lat, S.lon], 12);

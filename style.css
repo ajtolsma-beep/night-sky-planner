@@ -159,7 +159,7 @@ body.phone.drawer #menuBtn { position: fixed; left: auto; right: 10px; z-index: 
 body.phone #map { height: 240px; }
 body.phone #info { display: block; padding: 8px 14px; border-top: 0; border-bottom: 1px solid #1c2233; }
 body.phone #info div { white-space: normal; }
-body.phone #timeline { height: 58px; }
+body.phone #timeline { height: 70px; }
 /* Bigger touch targets. */
 body.phone input, body.phone select, body.phone button { min-height: 34px; font-size: 14px; }
 body.phone input[type=checkbox] { min-height: 0; width: 20px; height: 20px; }
@@ -433,3 +433,9 @@ body.console #skyTools #solveBtn { --cap: var(--mint); }
 #solveCard .snav { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 8px; padding-top: 7px; border-top: 1px solid rgba(120,140,190,0.18); color: #9fb0c9; font-size: 11px; }
 #solveCard .snav button { background: none; border: 1px solid rgba(160,185,240,0.3); border-radius: 999px; color: #cfe0ff; padding: 4px 10px; font: 11px system-ui, sans-serif; cursor: pointer; }
 #solveCard .snav button:disabled { opacity: 0.35; cursor: default; }
+
+/* The time bubble over the timeline while a finger drags it. */
+#tlBubble { display: none; position: fixed; z-index: 30; transform: translateX(-50%); padding: 6px 12px; border-radius: 8px;
+  background: rgba(14,18,28,0.94); border: 1px solid #ffcf80; color: #fff; font: 600 18px system-ui, sans-serif; pointer-events: none;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.6); }
+body.red #tlBubble { color: #ff6a5a; border-color: #ff3b2f; }
