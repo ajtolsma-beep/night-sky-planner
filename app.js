@@ -975,9 +975,10 @@ function timelineSet(e) {
   syncInputs(); requestRender(true);
 }
 let tlDrag = false;
-tl.addEventListener('pointerdown', e => { tlDrag = true; tl.setPointerCapture(e.pointerId); timelineSet(e); });
+tl.addEventListener('pointerdown', e => { tlDrag = true; try { tl.setPointerCapture(e.pointerId); } catch (err) {} timelineSet(e); });
 tl.addEventListener('pointermove', e => { if (tlDrag) timelineSet(e); });
 tl.addEventListener('pointerup', () => { tlDrag = false; });
+tl.addEventListener('pointercancel', () => { tlDrag = false; });
 
 // ---------------------------------------------------------------- map
 const map = L.map('map', { zoomControl: true }).setView([S.lat, S.lon], 12);
