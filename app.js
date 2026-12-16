@@ -802,6 +802,11 @@ function drawFrame(c, V) {
     c.stroke(); c.lineCap = 'butt';
   }
   c.restore();
+  // Corner grips: drag one round to turn the frame.
+  if (!VF.on) {
+    c.fillStyle = 'rgba(12,17,30,0.7)'; c.strokeStyle = 'rgba(200,215,255,0.8)'; c.lineWidth = 1.5;
+    for (const q of V.corners) { c.beginPath(); c.arc(q[0], q[1], IS_TOUCH ? 6 : 4.5, 0, 2 * Math.PI); c.fill(); c.stroke(); }
+  }
   // Turned: the angle sits by the frame's top corner; tap it to straighten.
   if (V.rot) {
     const [hx, hy] = V.handle, t = `⟲ ${V.rot > 0 ? '+' : ''}${(+V.rot).toFixed(1)}°`;
@@ -1249,6 +1254,7 @@ function endDrag() { if (!drag) return; drag = null; wrap.classList.remove('drag
 wrap.addEventListener('dragstart', e => e.preventDefault());
 wrap.addEventListener('selectstart', e => e.preventDefault());
 let FRAME_ROT = null, FRAME_TAP = 0;
+const onCorner = (x, y) => lastView && lastView.corners.some(q => Math.hypot(x - q[0], y - q[1]) < (IS_TOUCH ? 30 : 16));
 const onHandle = (x, y) => lastView && lastView.rot && Math.abs(x - lastView.handle[0]) < 40 && Math.abs(y - lastView.handle[1]) < (IS_TOUCH ? 20 : 13);
 function setRot(v) {
   v = ((v + 180) % 360 + 360) % 360 - 180;
@@ -1261,6 +1267,12 @@ wrap.addEventListener('pointerdown', e => {
   e.preventDefault();                                  // no text selection or browser drag-and-drop
   const [hx, hy] = skyXY(e);
   if (onHandle(hx, hy)) { setRot(0); save(); requestRender(false); return; }   // the angle label: straighten the frame
+  if (!VF.on && onCorner(hx, hy)) {                    // a frame corner: drag it round to turn the frame
+    drag = { x: e.clientX, y: e.clientY, turn: { a0: Math.atan2(hy - H / 2, hx - W / 2) * R2D, r0: S.rot || 0 } };
+    wrap.classList.add('dragging');
+    try { wrap.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    return;
+  }
   drag = { x: e.clientX, y: e.clientY, az: S.az, alt: S.alt };
   wrap.classList.add('dragging');
   fineToken++;
@@ -1272,6 +1284,7 @@ wrap.addEventListener('pointermove', e => {
     if (WHAT_MODE) { wrap.style.cursor = 'help'; wrap.title = 'Click anything to find out what it is'; return; }
     const pt = skyXY(e);
     if (onHandle(...pt)) { wrap.style.cursor = 'pointer'; wrap.title = 'Click to straighten the frame'; return; }
+    if (onCorner(...pt)) { wrap.style.cursor = 'grab'; wrap.title = 'Drag the corner to turn the frame'; return; }
     const ph = planetAt(...pt), o = ph ? null : S.show.dso ? dsoAt(...pt) : null;
     wrap.style.cursor = ph || o ? 'pointer' : '';
     wrap.title = ph ? (ph.kind === 'moon' ? `${ph.name}, moon of ${ph.planet}: click for details` : `${ph.name}: click to fly out and orbit it`)
@@ -1280,6 +1293,13 @@ wrap.addEventListener('pointermove', e => {
   }
   if (!lastView) return;
   if (e.buttons === 0) { endDrag(); return; }        // the release was missed: stop panning now
+  if (drag.turn) {                                     // turning the frame by its corner
+    const [px, py] = skyXY(e);
+    let v = drag.turn.r0 + Math.atan2(py - H / 2, px - W / 2) * R2D - drag.turn.a0;
+    v = ((v + 180) % 360 + 360) % 360 - 180;
+    for (const s of [0, 45, -45, 90, -90, 180, -180]) if (Math.abs(v - s) < 2) v = s;   // a gentle pull to the usual angles
+    setRot(v); return;
+  }
   // Shift held: a fine drag at a fifth of the speed, from where the pointer is now.
   if (e.shiftKey !== !!drag.fine) { drag = { x: e.clientX, y: e.clientY, az: S.az, alt: S.alt, fine: e.shiftKey }; return; }
   const k = R2D / lastView.fpx * (drag.fine ? 0.2 : 1);
@@ -1297,7 +1317,7 @@ wrap.addEventListener('pointermove', e => {
 });
 wrap.addEventListener('pointerup', e => {
   // A click (not a drag) takes you to what's under it; a right-click says what it is.
-  const click = drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5;
+  const click = drag && !drag.turn && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5;
   endDrag();
   if (!click) return;
   const pt = skyXY(e);
@@ -1335,19 +1355,11 @@ wrap.addEventListener('contextmenu', e => { e.preventDefault(); whatIs(...skyXY(
 // Taps on the buttons and cards stay theirs: the sky under them must not see them (a Viewfinder tap was reaching the sky as 'What is this?').
 for (const id of ['skyTools', 'whatCard', 'eclCard', 'menuBtn']) $(id).addEventListener('pointerdown', e => e.stopPropagation());
 $('menuBtn').addEventListener('click', () => toggleDrawer());
-// Two fingers: pinch to zoom, twist to turn the frame. The twist waits for a deliberate 6 degrees, so a pinch doesn't tilt it.
-addPinch(wrap, 0.0008, () => { drag = null; wrap.classList.remove('dragging'); FRAME_ROT = { acc: 0, on: false, raw: S.rot || 0, f0: S.focal }; },
-  () => { const zoomed = FRAME_ROT && Math.abs(Math.log(S.focal / FRAME_ROT.f0)) > 0.01; if (FRAME_ROT && FRAME_ROT.on) save(); FRAME_ROT = null;
+// Two fingers: pinch to zoom. (Turning the frame is a drag on one of its corners.)
+addPinch(wrap, 0.0008, () => { drag = null; wrap.classList.remove('dragging'); FRAME_ROT = { f0: S.focal }; },
+  () => { const zoomed = FRAME_ROT && Math.abs(Math.log(S.focal / FRAME_ROT.f0)) > 0.01; FRAME_ROT = null;
     if (LENS_SNAP && zoomed) lensGo(lensNearest(S.focal)); },
-  da => {
-    const T = FRAME_ROT; if (!T || VF.on) return;
-    T.acc += da; if (!T.on && Math.abs(T.acc) < 6) return;
-    if (!T.on) { T.on = true; da = T.acc; }
-    T.raw += da;
-    let v = ((T.raw + 180) % 360 + 360) % 360 - 180;
-    for (const s of [0, 45, -45, 90, -90, 180, -180]) if (Math.abs(v - s) < 3) v = s;   // a gentle pull to the usual angles
-    setRot(v);
-  });
+  () => {});
 
 // The info box folds to one line when tapped, and stays the way you left it.
 $('hud').classList.toggle('mini', localStorage.getItem('nsp.hudMini') === '1');
