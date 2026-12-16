@@ -1403,6 +1403,21 @@ wrap.addEventListener('contextmenu', e => { e.preventDefault(); whatIs(...skyXY(
 // Taps on the buttons and cards stay theirs: the sky under them must not see them (a Viewfinder tap was reaching the sky as 'What is this?').
 for (const id of ['skyTools', 'whatCard', 'eclCard', 'menuBtn']) $(id).addEventListener('pointerdown', e => e.stopPropagation());
 $('menuBtn').addEventListener('click', () => toggleDrawer());
+// Each settings category folds shut on a tap of its heading, and stays the way you left it.
+{
+  const shut = new Set(JSON.parse(localStorage.getItem('nsp.shut') || '[]'));
+  for (const sec of document.querySelectorAll('section')) {
+    const h = sec.querySelector(':scope > h2'); if (!h) continue;
+    const key = h.textContent.trim();
+    const car = document.createElement('span'); car.className = 'secCaret'; car.textContent = '▾'; h.appendChild(car);
+    h.setAttribute('role', 'button'); h.tabIndex = 0;
+    const set = on => { sec.classList.toggle('shut', on); h.setAttribute('aria-expanded', on ? 'false' : 'true'); };
+    set(shut.has(key));
+    const flip = () => { const on = !sec.classList.contains('shut'); set(on); on ? shut.add(key) : shut.delete(key); localStorage.setItem('nsp.shut', JSON.stringify([...shut])); };
+    h.addEventListener('click', flip);
+    h.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
+  }
+}
 // Two fingers: pinch to zoom. (Turning the frame is a drag on one of its corners.)
 addPinch(wrap, 0.0008, () => { drag = null; wrap.classList.remove('dragging'); FRAME_ROT = { f0: S.focal }; },
   () => { const zoomed = FRAME_ROT && Math.abs(Math.log(S.focal / FRAME_ROT.f0)) > 0.01; FRAME_ROT = null;
