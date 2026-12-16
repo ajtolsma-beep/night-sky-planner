@@ -1454,7 +1454,7 @@ function setNight(v) {
   S.night = clamp(+v, 0, 1); save();
   for (const el of document.querySelectorAll('.nightSlider')) { el.value = Math.round(S.night * 100); }
   for (const el of document.querySelectorAll('.nightVal')) el.textContent = Math.round(S.night * 100) + '%';
-  requestRender(); if (typeof EX !== 'undefined' && EX.on) exDraw(true);
+  requestRender(); if (typeof EX !== 'undefined' && EX.on) exDraw(true); if (typeof SP !== 'undefined' && SP.on) spDraw(true);
 }
 document.addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('nightSlider')) setNight(e.target.value / 100); });
 setTimeout(() => setNight(S.night), 0);

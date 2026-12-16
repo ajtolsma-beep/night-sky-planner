@@ -182,3 +182,7 @@ body.phone #exHint, body.phone #spHint { display: none; }
 .credits p { margin: 6px 0; line-height: 1.45; }
 #spBar .spCraftT { pointer-events: auto; display: flex; align-items: center; gap: 5px; margin-left: auto; cursor: pointer; }
 #spBar .spCraftT + .spGo { margin-left: 0; }
+#spBar .spNight { pointer-events: auto; display: flex; align-items: center; gap: 6px; margin-left: auto; font-size: 12px; }
+#spBar .spNight input { width: 110px; }
+#spBar .spNight + .spCraftT { margin-left: 0; }
+body.phone #spBar .spNight { margin-left: 0; }

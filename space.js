@@ -141,6 +141,7 @@ function spBuild() {
   const box = document.createElement('div'); box.id = 'spWrap';
   box.innerHTML = `<canvas id="spCan"></canvas>
     <div id="spBar"><button id="spBack">← Back to the ground</button><b id="spName"></b><span id="spInfo"></span>
+      <label class="spNight" title="Brighten the planets' night sides">Night side <input type="range" class="nightSlider" min="0" max="100" step="1"> <span class="nightVal"></span></label>
       <label class="spCraftT" title="Show or hide the spacecraft (Voyager, New Horizons…) and their paths"><input type="checkbox" id="spCraftOn"> Spacecraft</label>
       <span class="spGo">Fly to <select id="spGo"></select></span>
 </div>
@@ -154,6 +155,8 @@ function spBuild() {
   go.onchange = () => spFlyTo(go.value);
   for (const ev of ['pointerdown', 'wheel', 'contextmenu', 'dblclick']) box.addEventListener(ev, e => e.stopPropagation());
   document.getElementById('spBack').onclick = () => exitSpace();
+  for (const el of document.querySelectorAll('#spBar .nightSlider')) el.value = Math.round((S.night ?? 0.08) * 100);
+  for (const el of document.querySelectorAll('#spBar .nightVal')) el.textContent = Math.round((S.night ?? 0.08) * 100) + '%';
   // Spacecraft on or off, remembered between visits.
   SP.showCraft = localStorage.getItem('nsp.craft') !== '0';
   const ct = document.getElementById('spCraftOn'); ct.checked = SP.showCraft;
@@ -555,7 +558,8 @@ function spGlobe(c, cam, name, P, R, w, h, full) {
       }
       // Daylight: soft terminator, a little limb darkening; Earth gets a twilight band and its city lights at night.
       const day = clamp(mu * 4 + 0.15, 0, 1) * (name === 'Moon' ? Math.pow(Math.max(mu, 0), 0.45) / Math.max(0.35, Math.pow(Math.max(mu0, 0.01), 0.15)) * 0.9 + 0.1 * clamp(mu * 6, 0, 1) : Math.max(N ? 0 : 0.15, Math.pow(Math.max(mu, 0), 0.7)));
-      let R2 = r * day * 1.05, G2 = gg * day * 1.05, B2 = bl * day * 1.05;
+      const dayL = day + 0.55 * (S.night ?? 0.08) * (1 - Math.min(1, day));   // the night side, lifted by the slider
+      let R2 = r * dayL * 1.05, G2 = gg * dayL * 1.05, B2 = bl * dayL * 1.05;
       if (N) {
         // The land by moonlight: a dim, blue-shifted copy of the day map, brighter when the Moon is full.
         const amb = nt * moonAmb * (lightsDone ? 0.35 : 1); R2 += r * amb * 0.75; G2 += gg * amb * 0.9; B2 += bl * amb * 1.25;
