@@ -1,7 +1,7 @@
 // The offline cache: the app itself is fetched fresh when there's a connection (so changes arrive) and from the
 // cache when there isn't; map tiles, sky photos, planet maps and the libraries are kept once seen, so the places
 // and skies you looked at at home still work in the field with no signal.
-const SHELL = 'nsp-shell-v15', TILES = 'nsp-tiles-v1', TILE_MAX = 4000;
+const SHELL = 'nsp-shell-v16', TILES = 'nsp-tiles-v1', TILE_MAX = 4000;
 const APP = ['./', 'index.html', 'style.css', 'touch.js', 'remote.js', 'app.js', 'detail.js', 'explore.js', 'poi.js', 'space.js', 'eclipse.js', 'lp.js', 'solve.js',
   'manifest.webmanifest', 'assets/icons/nsp-192.png', 'assets/icons/nsp-512.png', 'assets/icons/nsp-512-maskable.png',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',

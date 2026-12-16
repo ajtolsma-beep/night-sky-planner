@@ -38,7 +38,7 @@ const S = {
   sensor: 'ff', focal: 24, portrait: false, rot: 0,   // rot: frame rotation, degrees clockwise
   aperture: 2.8, pitch: 5.9,
   az: 180, alt: 15, bortle: 3, look: 'photo', night: 0.08,   // night: planets' dark-side brightness (0-1)
-  show: { stars: true, lines: true, mw: true, planets: true, labels: true, grid: true, terrain: true, dso: true, spots: true },
+  show: { stars: true, lines: true, mw: true, planets: true, labels: true, grid: true, terrain: true, buildings: true, dso: true, spots: true },
   horizon: null,                                   // Float32Array(720): terrain altitude (deg) every 0.5° of azimuth
 };
 (function loadSaved() {
@@ -223,16 +223,102 @@ async function computeHorizon() {
     H[i] = best; farthest = Math.max(farthest, bestD);
   }
   S.horizon = H;
-  let hi = -90, hiAz = 0; for (let i = 0; i < 720; i++) if (H[i] > hi) { hi = H[i]; hiAz = i / 2; }
-  $('terrainInfo').textContent = `Ground ${Math.round(S.groundElev).toLocaleString()} m (${Math.round(S.groundElev * 3.28084).toLocaleString()} ft). Highest skyline ${hi.toFixed(1)}° at az ${hiAz.toFixed(0)}°.`;
+  terrainInfo();
   setStatus('');
   needNight = true; requestRender();
+  loadBuildings(token, lat, lon, h0, tiles);
+}
+function terrainInfo() {
+  const parts = [];
+  if (S.groundElev != null) parts.push(`Ground ${Math.round(S.groundElev).toLocaleString()} m (${Math.round(S.groundElev * 3.28084).toLocaleString()} ft).`);
+  if (S.horizon) {
+    let hi = -90, hiAz = 0; for (let i = 0; i < 720; i++) { const a = horizonBin(i); if (a > hi) { hi = a; hiAz = i / 2; } }
+    parts.push(`Highest skyline ${hi.toFixed(1)}° at az ${hiAz.toFixed(0)}°.`);
+  }
+  if (BLD.note) parts.push(BLD.note);
+  $('terrainInfo').textContent = parts.join(' ') || 'Terrain: —';
+}
+// The skyline at one 0.5° step: the terrain and the buildings, whichever is higher (each as switched on).
+function horizonBin(i) {
+  const t = S.show.terrain && S.horizon ? S.horizon[i] : 0, b = S.show.buildings && BLD.hor ? BLD.hor[i] : -90;
+  return b > t ? b : t;
 }
 function horizonAt(az) {
-  const H = S.show.terrain && S.horizon;
-  if (!H) return 0;
+  if (!(S.show.terrain && S.horizon) && !(S.show.buildings && BLD.hor)) return 0;
   const x = (((az % 360) + 360) % 360) * 2, i = Math.floor(x), t = x - i;
-  return H[i % 720] * (1 - t) + H[(i + 1) % 720] * t;
+  return horizonBin(i % 720) * (1 - t) + horizonBin((i + 1) % 720) * t;
+}
+// Buildings' share of the skyline at an azimuth (-90 where there are none), so the ground can draw them apart.
+function buildingAt(az) {
+  if (!(S.show.buildings && BLD.hor)) return -90;
+  const i = Math.round((((az % 360) + 360) % 360) * 2) % 720; return BLD.hor[i];
+}
+
+// ---------------------------------------------------------------- buildings (OpenStreetMap, via OSM Buildings)
+// Footprints and heights within 2 km, from OSM Buildings' free tiles (OpenStreetMap data). Each building's roof
+// line is walked edge by edge and raised into the skyline, standing on the terrain at its spot. The building the
+// camera stands in (or on) is left out. If the tiles can't be had, the skyline is terrain only.
+const BLD = { hor: null, feats: [], note: '', cache: new Map() };
+const BLD_URL = (x, y) => `https://${'abcd'[(x + y) & 3]}.data.osmbuildings.org/0.2/59fcc2e8/tile/15/${x}/${y}.json`;
+function bldTile(x, y) {
+  const k = x + '/' + y;
+  if (BLD.cache.has(k)) return BLD.cache.get(k);
+  const p = fetch(BLD_URL(x, y)).then(r => r.ok ? r.json() : { features: [] }).then(j => (j && j.features) || [], () => { BLD.cache.delete(k); return []; });
+  BLD.cache.set(k, p); return p;
+}
+function inPoly(x, y, ring) {
+  let ins = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) ins = !ins;
+  }
+  return ins;
+}
+async function loadBuildings(token, lat, lon, h0, tiles) {
+  BLD.hor = null; BLD.feats = []; BLD.note = '';
+  const R = 2000, z = 15, n = 2 ** z, cosLat = Math.cos(lat * D2R);
+  const dLat = R / 111320, dLon = R / (111320 * cosLat);
+  const [x0, y0] = tileXY(lat + dLat, lon - dLon, z), [x1, y1] = tileXY(lat - dLat, lon + dLon, z);
+  const jobs = [];
+  for (let x = Math.floor(x0); x <= Math.floor(x1); x++) for (let y = Math.floor(y0); y <= Math.floor(y1); y++) jobs.push(bldTile((x + n) % n, y));
+  let feats;
+  try { feats = (await Promise.all(jobs)).flat(); } catch (e) { feats = []; }
+  if (token !== horizonToken) return;
+  const Hb = new Float32Array(720).fill(-90), seen = new Set(), kept = [];
+  let tallest = 0, count = 0;
+  // Local metres east/north of the camera.
+  const toXY = ([lo, la]) => [(lo - lon) * D2R * EARTH_R * cosLat, (la - lat) * D2R * EARTH_R];
+  for (const f of feats) {
+    if (!f || !f.geometry || seen.has(f.id)) continue; seen.add(f.id);
+    const p = f.properties || {}, polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : [];
+    const top = +p.height || (p.levels ? p.levels * 3 + 1 : 0) || 0; if (top <= 0) continue;
+    for (const poly of polys) {
+      const ring = poly[0].map(toXY); if (ring.length < 3) continue;
+      if (inPoly(0, 0, ring)) continue;                                  // the one you're standing in or on
+      let dmin = Infinity; for (const [x, y] of ring) dmin = Math.min(dmin, Math.hypot(x, y));
+      if (dmin > R) continue;
+      const c = poly[0][0], base = tiles ? elevAt(c[1], c[0], 12, tiles) : NaN, top3 = (isNaN(base) ? S.groundElev || 0 : Math.max(base, 0)) + top;
+      count++; tallest = Math.max(tallest, top); kept.push({ f, poly, top });
+      for (let i = 0; i < ring.length; i++) {
+        const [ax, ay] = ring[i], [bx, by] = ring[(i + 1) % ring.length];
+        const len = Math.hypot(bx - ax, by - ay), steps = Math.max(1, Math.ceil(len / Math.max(1, Math.min(Math.hypot(ax, ay), Math.hypot(bx, by)) * 0.004)));
+        for (let k = 0; k <= steps; k++) {
+          const x = ax + (bx - ax) * k / steps, y = ay + (by - ay) * k / steps, d = Math.max(8, Math.hypot(x, y));
+          const ang = Math.atan2(top3 - h0 - d * d / (2 * EARTH_R) * 0.87, d) * R2D;
+          let az = Math.atan2(x, y) * R2D; if (az < 0) az += 360;
+          const bi = Math.round(az * 2) % 720; if (ang > Hb[bi]) Hb[bi] = ang;
+        }
+      }
+    }
+  }
+  BLD.feats = kept;
+  if (count) {
+    BLD.hor = Hb;
+    let hi = -90, hiAz = 0; for (let i = 0; i < 720; i++) if (Hb[i] > hi) { hi = Hb[i]; hiAz = i / 2; }
+    BLD.note = `${count.toLocaleString()} buildings within 2 km (tallest ${Math.round(tallest)} m); they reach ${hi.toFixed(1)}° at az ${hiAz.toFixed(0)}°.`;
+  } else BLD.note = jobs.length ? 'No buildings mapped within 2 km.' : '';
+  terrainInfo(); drawBldMap();
+  needNight = true; requestRender();
 }
 
 // ---------------------------------------------------------------- eclipses
@@ -431,6 +517,10 @@ function* paintGen(P, env, step, T) {
       const hAlt = G3D.active ? -90 : horizonAt(az);   // in 3D mode the Google terrain draws the ground
       if (alt < hAlt) {
         const shade = 1 - 0.45 * clamp((hAlt - alt) / 25);
+        if (BLD.hor && !G3D.active && buildingAt(az) > alt && buildingAt(az) >= hAlt - 0.01 && alt >= (S.show.terrain && S.horizon ? S.horizon[Math.round(az * 2) % 720] : 0)) {
+          gd[o] = gBase[0] * 1.6 + 6; gd[o + 1] = gBase[1] * 1.6 + 7; gd[o + 2] = gBase[2] * 1.6 + 10; gd[o + 3] = 255;   // buildings: a lighter grey-blue than the land
+          sd[o + 3] = 255; continue;
+        }
         gd[o] = gBase[0] * shade; gd[o + 1] = gBase[1] * shade; gd[o + 2] = gBase[2] * shade; gd[o + 3] = 255;
         sd[o + 3] = 255;
         continue;
@@ -1122,8 +1212,24 @@ const map = L.map('map', { zoomControl: true }).setView([S.lat, S.lon], 12);
 const imagery = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, crossOrigin: true, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' });
 const places = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, crossOrigin: true });
 const topo = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17, crossOrigin: true, attribution: '© OpenStreetMap contributors, SRTM, OpenTopoMap' });
+const streets = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, crossOrigin: true, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' });
 const satellite = L.layerGroup([imagery, places]).addTo(map);
-const layersCtl = L.control.layers({ Satellite: satellite, Topographic: topo }, null, { position: 'topright' }).addTo(map);
+// Building footprints near the camera, coloured by height (the same ones that go into the skyline).
+const bldLayer = L.layerGroup(), bldRender = L.canvas({ padding: 0.3 });     // canvas: thousands of footprints stay quick on a phone
+function drawBldMap() {
+  bldLayer.clearLayers(); if (!map.hasLayer(bldLayer)) return;
+  for (const { poly, top } of BLD.feats) {
+    const t = clamp(Math.log(top / 4) / Math.log(60));
+    L.polygon(poly.map(r => r.map(([lo, la]) => [la, lo])), { color: `hsl(${200 - 170 * t},80%,${55 + 10 * t}%)`, weight: 1, fillOpacity: 0.35, interactive: true, renderer: bldRender })
+      .bindTooltip(`${Math.round(top)} m tall`, { sticky: true }).addTo(bldLayer);
+  }
+}
+map.on('overlayadd', e => { if (e.layer === bldLayer) drawBldMap(); });
+const layersCtl = L.control.layers({ Satellite: satellite, Streets: streets, Topographic: topo },
+  { 'Buildings (height)': bldLayer }, { position: 'topright' }).addTo(map);
+// Remember the map style.
+map.on('baselayerchange', e => localStorage.setItem('nsp.base', e.name));
+{ const b = localStorage.getItem('nsp.base'), m = { Streets: streets, Topographic: topo }; if (m[b]) { map.removeLayer(satellite); m[b].addTo(map); } }
 const marker = L.marker([S.lat, S.lon], { draggable: true }).addTo(map);
 const wedge = L.polygon([], { color: '#ffd166', weight: 1, fillOpacity: 0.18 }).addTo(map);
 const moonLine = L.polyline([], { color: '#e8e6dc', weight: 2, dashArray: '6 6' }).addTo(map);
@@ -1153,7 +1259,7 @@ function placeCamera(lat, lon) {
   S.lat = +lat.toFixed(6); S.lon = +(((lon + 540) % 360) - 180).toFixed(6);
   if (Math.round(S.lon / 15) !== oldZone) S.tz = Math.round(S.lon / 15);
   marker.setLatLng([S.lat, S.lon]);
-  S.horizon = null; S.groundElev = null;
+  S.horizon = null; S.groundElev = null; BLD.hor = null; BLD.feats = []; BLD.note = ''; drawBldMap();
   $('terrainInfo').textContent = 'Terrain: loading…';
   needNight = true; syncInputs(); save(); requestRender();
   computeHorizon();
@@ -1282,7 +1388,7 @@ $('aimGC').onclick = () => { if (!lastEnv) return; S.az = +lastEnv.gc.az.toFixed
 $('aimMoon').onclick = () => { if (!lastEnv) return; S.az = +lastEnv.moon.az.toFixed(1); S.alt = +lastEnv.moon.alt.toFixed(1); syncInputs(); save(); requestRender(); };
 document.querySelectorAll('[data-show]').forEach(el => el.addEventListener('change', () => {
   S.show[el.dataset.show] = el.checked;
-  if (el.dataset.show === 'terrain') needNight = true;
+  if (el.dataset.show === 'terrain' || el.dataset.show === 'buildings') { needNight = true; terrainInfo(); }
   save(); requestRender();
 }));
 $('bortle').addEventListener('input', () => { S.bortle = +$('bortle').value; S.lpNote = ''; syncInputs(); save(); requestRender(true); });
