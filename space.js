@@ -166,7 +166,7 @@ function spBuild() {
   document.getElementById('spPlay').onclick = spTogglePlay;
   document.getElementById('spDay').addEventListener('input', e => spSetDay(+e.target.value));
   const cv = document.getElementById('spCan');
-  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); SP.drag = [e.clientX, e.clientY, SP.lon, SP.lat, false]; });
+  cv.addEventListener('pointerdown', e => { try { cv.setPointerCapture(e.pointerId); } catch (err) {} SP.drag = [e.clientX, e.clientY, SP.lon, SP.lat, false]; });
   cv.addEventListener('pointermove', e => {
     const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
     if (SP.drag) {

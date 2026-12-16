@@ -29,7 +29,7 @@ function exBuild() {
   document.getElementById('exSpeed').addEventListener('keydown', e => e.stopPropagation());
   document.getElementById('exSys').onclick = () => { const n = EX.name; exitExplore(true); enterSpace(n); };
   const cv = document.getElementById('exCan');
-  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); EX.drag = [e.clientX, e.clientY, EX.lon, EX.lat]; });
+  cv.addEventListener('pointerdown', e => { try { cv.setPointerCapture(e.pointerId); } catch (err) {} EX.drag = [e.clientX, e.clientY, EX.lon, EX.lat]; });
   cv.addEventListener('pointermove', e => {
     if (EX.drag) {
       const [x0, y0, l0, b0] = EX.drag, k = 0.35 * D2R;
