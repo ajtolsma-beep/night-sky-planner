@@ -322,10 +322,11 @@ function spCraft3DSync() {
   const [x, y, name] = SP.m3dPos, file = 'assets/craft/' + SP_MODELS[name][0];
   // Zooming in or out changes the model's size: at the arrival distance it's about a third of the view; zoomed all
   // the way in it fills the screen; zoomed out it shrinks back to the diamond.
-  const short = Math.min(wrap.clientWidth, wrap.clientHeight), base = clamp(short * 0.34, 130, 300), top = Math.min(1800, short * 2.2);
-  const fd = spFlyD(name), md = spMinD(name), k = Math.log(top / base) / Math.log(fd / md);
-  const size = SP.m3dSize = Math.round(Math.min(top, base * Math.pow(fd / Math.max(SP.d, md), k)));
-  if (size < 36) { if (el) el.style.opacity = '0'; SP.m3dShown = false; SP.m3dSmall = true; return; }
+  // Zooming out beyond the arrival distance it shrinks as a real object would (size falls with distance), like the planets.
+  const short = Math.min(wrap.clientWidth, wrap.clientHeight), base = clamp(short * 0.13, 50, 110), top = Math.min(1200, short * 0.95);
+  const fd = spFlyD(name), md = spMinD(name), d = Math.max(SP.d, md);
+  const size = SP.m3dSize = Math.round(d >= fd ? base * fd / d : Math.min(top, base * Math.pow(fd / d, Math.log(top / base) / Math.log(fd / md))));
+  if (size < 14) { if (el) el.style.opacity = '0'; SP.m3dShown = false; SP.m3dSmall = true; return; }
   if (SP.m3dSmall) { SP.m3dSmall = false; if (el && el.querySelector('model-viewer')?.loaded) SP.m3dShown = true; }
   if (!el) {
     el = document.createElement('div'); el.id = 'spCraft3D'; wrap.insertBefore(el, document.getElementById('spTip'));
@@ -919,7 +920,7 @@ function spDraw(full) {
       if (big) SP.m3dPos = [s[0], s[1], n];
       if (!big || !SP.m3dShown) c.fillStyle = B.col; if (!big || !SP.m3dShown) { c.beginPath(); c.moveTo(s[0], s[1] - 4); c.lineTo(s[0] + 4, s[1]); c.lineTo(s[0], s[1] + 4); c.lineTo(s[0] - 4, s[1]); c.closePath(); c.fill(); }
       const au = spLen(P) / AU_KM, lh = spLen(spSub(P, PE)) / 299792.458 / 3600, info = SP.craft[n].info;
-      SP.hits.push({ name: n, x: s[0], y: s[1], r: big && SP.m3dShown ? Math.max(7, SP.m3dSize * 0.3) : 7, z: s[2], lz: s[2], html: `<b>${n}</b><br>${esc(info)}<br>${au.toFixed(au < 2 ? 3 : 1)} AU from the Sun · ` +
+      SP.hits.push({ name: n, x: s[0], y: s[1], r: big && SP.m3dShown ? Math.max(7, SP.m3dSize * 0.4) : 7, z: s[2], lz: s[2], html: `<b>${n}</b><br>${esc(info)}<br>${au.toFixed(au < 2 ? 3 : 1)} AU from the Sun · ` +
         (lh < 0.05 ? `${Math.round(spLen(spSub(P, PE))).toLocaleString()} km from Earth` : `its signal takes ${lh < 2 ? Math.round(lh * 60) + ' min' : lh.toFixed(1) + ' h'} to reach Earth`) + `<br><i>${IS_TOUCH ? 'tap' : 'click'} to fly there and see ${n === 'James Webb' ? 'its newest picture' : SP_MODELS[n] ? 'its 3D model' : 'it'}</i>` });
       labels.push([s[0] + (big && SP.m3dShown ? SP.m3dSize * 0.42 : 7), s[1] - 4, n, 'rgba(140,235,210,0.9)', s[0], s[1], s[2], true]);
       continue;
