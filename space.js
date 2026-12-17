@@ -311,7 +311,7 @@ function spWebbCard(card, body) {
   }).catch(() => { body.querySelector('.spRoverPic').innerHTML = "<div class='spModelMsg'>Couldn't reach ESA/Webb's picture feed just now.</div>"; });
 }
 
-// The flown-to spacecraft drawn as its 3D model at its spot (not to scale: at true size it would be a speck). A
+// The flown-to spacecraft drawn as its 3D model at its spot, held still (not to scale: at true size it would be a speck). A
 // transparent model viewer laid over the canvas, following the craft's screen position; taps go through to the map.
 function spCraft3DSync() {
   SP.m3dQ = false;
@@ -332,7 +332,7 @@ function spCraft3DSync() {
       if (el.dataset.file !== file) return;
       el.innerHTML = '';
       const mv = document.createElement('model-viewer');
-      for (const [k, v] of [['src', file], ['alt', ''], ['auto-rotate', ''], ['auto-rotate-delay', '0'], ['rotation-per-second', '14deg'], ['interaction-prompt', 'none'],
+      for (const [k, v] of [['src', file], ['alt', ''], ['interaction-prompt', 'none'],
         ['shadow-intensity', '0'], ['exposure', '1.15'], ['environment-image', 'neutral'], ['camera-orbit', '30deg 70deg auto'], ['disable-zoom', ''], ['disable-pan', '']]) mv.setAttribute(k, v);
       mv.addEventListener('load', () => { if (el.dataset.file === file) { SP.m3dShown = true; el.style.opacity = '1'; spDraw(true); } });
       el.appendChild(mv);
