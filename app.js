@@ -1605,7 +1605,8 @@ $('menuBtn').addEventListener('click', () => toggleDrawer());
     h.setAttribute('role', 'button'); h.tabIndex = 0;
     const set = on => { sec.classList.toggle('shut', on); h.setAttribute('aria-expanded', on ? 'false' : 'true'); };
     set(shut.has(key));
-    const flip = () => { const on = !sec.classList.contains('shut'); set(on); on ? shut.add(key) : shut.delete(key); localStorage.setItem('nsp.shut', JSON.stringify([...shut])); };
+    const flip = () => { const on = !sec.classList.contains('shut'); set(on); on ? shut.add(key) : shut.delete(key); localStorage.setItem('nsp.shut', JSON.stringify([...shut]));
+      if (!on && sec.id === 'mapSec') setTimeout(() => map.invalidateSize(), 30); };   // a map opened again redraws its tiles
     h.addEventListener('click', flip);
     h.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
   }
