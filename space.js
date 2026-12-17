@@ -179,13 +179,19 @@ async function spRoverPics(r) {
 // The rover card: its newest picture, with arrows back through the recent ones.
 async function spRoverCard(name) {
   const r = SP_ROVERS.find(o => o.name === name); if (!r) return;
-  let card = document.getElementById('spRover');
-  if (!card) { card = document.createElement('div'); card.id = 'spRover'; document.getElementById('spWrap').appendChild(card); }
-  card.style.display = 'block'; card.dataset.rover = name; r.at = r.at || 0;
+  const card = spCard(); card.dataset.rover = name; r.at = r.at || 0;
   const head = `<button class="spRoverX" title="Close">×</button><b style="color:${r.col}">${name}</b> · ${r.where}` +
     (r.km ? `<br><span class="spRoverSub">${r.km.toFixed(1)} km driven${r.sol ? ' · position from sol ' + r.sol : ''}</span>` : '');
-  card.innerHTML = head + '<div class="spRoverPic">Loading its newest picture…</div>';
+  card.innerHTML = head + `<div class="spRoverTabs"><button data-v="pic" class="on">Newest photo</button><button data-v="model">3D model</button></div>` +
+    '<div class="spRoverPic">Loading its newest picture…</div><div class="spRoverModel" style="display:none"></div>';
   card.querySelector('.spRoverX').onclick = () => { card.style.display = 'none'; };
+  for (const b of card.querySelectorAll('.spRoverTabs button')) b.onclick = () => {
+    const model = b.dataset.v === 'model';
+    for (const o of card.querySelectorAll('.spRoverTabs button')) o.classList.toggle('on', o === b);
+    card.querySelector('.spRoverPic').style.display = model ? 'none' : '';
+    const box = card.querySelector('.spRoverModel'); box.style.display = model ? '' : 'none';
+    if (model && !box.firstChild) spModelInto(box, name);
+  };
   let pics;
   try { pics = await spRoverPics(r); } catch (e) { pics = null; }
   if (card.dataset.rover !== name) return;
@@ -201,6 +207,60 @@ async function spRoverCard(name) {
     for (const b of card.querySelectorAll('.spRoverNav button')) b.onclick = () => { r.at = clamp(r.at + +b.dataset.d, 0, pics.length - 1); show(); };
   };
   show();
+}
+
+// 3D models (NASA's free models, assets/craft/; Pioneer 11 and Voyager 2 share their twins' models). Shown in a card
+// with Google's <model-viewer> (lib/), loaded only the first time a model is opened. Craft with no free model get a
+// picture from Wikipedia instead.
+const SP_MODELS = {
+  'Voyager 1': ['voyager.glb', 0.3], 'Voyager 2': ['voyager.glb', 0.3], 'Pioneer 10': ['pioneer.glb', 2], 'Pioneer 11': ['pioneer.glb', 2],
+  'New Horizons': ['newhorizons.glb', 3.3], 'Parker Solar Probe': ['parker.glb', 4.1], 'James Webb': ['jwst.glb', 1], 'Juno': ['juno.glb', 0.3],
+  'Europa Clipper': ['clipper.glb', 15.6], 'Perseverance': ['perseverance.glb', 5], 'Curiosity': ['curiosity.glb', 12.1],
+};
+const SP_WIKI = { 'Solar Orbiter': 'Solar_Orbiter', 'BepiColombo': 'BepiColombo', 'JUICE': 'Jupiter_Icy_Moons_Explorer', 'Lucy': 'Lucy_(spacecraft)', 'Psyche': 'Psyche_(spacecraft)' };
+let SP_MV = null;
+function spModelViewer() {
+  if (!SP_MV) SP_MV = new Promise((ok, no) => { const s = document.createElement('script'); s.type = 'module'; s.src = 'lib/model-viewer.min.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); })
+    .then(() => customElements.whenDefined('model-viewer'));
+  return SP_MV;
+}
+function spCard() {
+  let card = document.getElementById('spRover');
+  if (!card) { card = document.createElement('div'); card.id = 'spRover'; document.getElementById('spWrap').appendChild(card); }
+  card.style.display = 'block'; return card;
+}
+// Put a spinnable model into box (an element in the card).
+function spModelInto(box, name) {
+  const m = SP_MODELS[name]; if (!m) return;
+  box.innerHTML = `<div class="spModel"><div class="spModelMsg">Loading the 3D model (${m[1] < 1 ? 'under 1' : Math.round(m[1])} MB)…</div></div>`;
+  spModelViewer().then(() => {
+    const host = box.querySelector('.spModel'); if (!host) return;
+    const mv = document.createElement('model-viewer');
+    mv.setAttribute('src', 'assets/craft/' + m[0]); mv.setAttribute('alt', '3D model of ' + name);
+    for (const [k, v] of [['camera-controls', ''], ['auto-rotate', ''], ['auto-rotate-delay', '1500'], ['rotation-per-second', '18deg'], ['interaction-prompt', 'none'],
+      ['shadow-intensity', '0'], ['exposure', '1.1'], ['environment-image', 'neutral'], ['touch-action', 'none'], ['min-camera-orbit', 'auto auto 2%']]) mv.setAttribute(k, v);
+    mv.addEventListener('load', () => { const t = host.querySelector('.spModelMsg'); if (t) t.remove(); });
+    mv.addEventListener('error', () => { const t = host.querySelector('.spModelMsg'); if (t) t.textContent = "The model didn't load (it needs a connection the first time)."; });
+    host.appendChild(mv);
+  }).catch(() => { box.querySelector('.spModelMsg').textContent = "The 3D viewer didn't load (it needs a connection the first time)."; });
+}
+// A spacecraft's card: its 3D model, or a picture where there's no free model.
+function spCraftCard(name) {
+  const card = spCard(); card.dataset.rover = name;
+  const c = SP.craft && SP.craft[name], m = SP_MODELS[name];
+  card.innerHTML = `<button class="spRoverX" title="Close">×</button><b style="color:#6fe0c4">${esc(name)}</b>` +
+    (c ? `<br><span class="spRoverSub">${esc(c.info)}</span>` : '') + '<div class="spCraftBody"></div>' +
+    `<div class="spRoverSub">${m ? `Drag to turn it · ${IS_TOUCH ? 'pinch' : 'scroll'} to zoom · model: NASA` : ''}</div>`;
+  card.querySelector('.spRoverX').onclick = () => { card.style.display = 'none'; };
+  const body = card.querySelector('.spCraftBody');
+  if (m) return spModelInto(body, name);
+  body.innerHTML = '<div class="spModelMsg">No free 3D model of this one; looking for a picture…</div>';
+  fetch('https://en.wikipedia.org/api/rest_v1/page/summary/' + SP_WIKI[name]).then(r => r.json()).then(j => {
+    if (card.dataset.rover !== name) return;
+    const im = j.originalimage || j.thumbnail;
+    body.innerHTML = im ? `<a href="${j.content_urls.desktop.page}" target="_blank" rel="noopener"><img src="${(j.thumbnail || im).source}" alt="${esc(name)}"></a><div class="spRoverSub">Picture: Wikipedia</div>`
+      : '<div class="spModelMsg">No picture found.</div>';
+  }).catch(() => { body.innerHTML = "<div class='spModelMsg'>No free 3D model of this one, and no connection for a picture.</div>"; });
 }
 
 function spBuild() {
@@ -271,7 +331,7 @@ function spBuild() {
       if (h && h.rover) { tip.style.display = 'none'; spRoverCard(h.rover); }
       else if (h && h.nofly) {                                // a planet's moon: show its card (there's no hover on a phone)
         tip.style.display = 'block'; tip.style.left = Math.min(x + 14, r.width - 230) + 'px'; tip.style.top = y + 10 + 'px'; tip.innerHTML = h.html;
-      } else if (h) spFlyTo(h.name);
+      } else if (h) { spFlyTo(h.name); if (spIsCraft(h.name)) { tip.style.display = 'none'; spCraftCard(h.name); } }
       else if (e.pointerType === 'touch') tip.style.display = 'none';
     }
     spDraw(true);
@@ -769,7 +829,7 @@ function spDraw(full) {
       c.fillStyle = B.col; c.beginPath(); c.moveTo(s[0], s[1] - 4); c.lineTo(s[0] + 4, s[1]); c.lineTo(s[0], s[1] + 4); c.lineTo(s[0] - 4, s[1]); c.closePath(); c.fill();
       const au = spLen(P) / AU_KM, lh = spLen(spSub(P, PE)) / 299792.458 / 3600, info = SP.craft[n].info;
       SP.hits.push({ name: n, x: s[0], y: s[1], r: 7, z: s[2], lz: s[2], html: `<b>${n}</b><br>${esc(info)}<br>${au.toFixed(au < 2 ? 3 : 1)} AU from the Sun · ` +
-        (lh < 0.05 ? `${Math.round(spLen(spSub(P, PE))).toLocaleString()} km from Earth` : `its signal takes ${lh < 2 ? Math.round(lh * 60) + ' min' : lh.toFixed(1) + ' h'} to reach Earth`) + '<br><i>click to fly there</i>' });
+        (lh < 0.05 ? `${Math.round(spLen(spSub(P, PE))).toLocaleString()} km from Earth` : `its signal takes ${lh < 2 ? Math.round(lh * 60) + ' min' : lh.toFixed(1) + ' h'} to reach Earth`) + `<br><i>${IS_TOUCH ? 'tap' : 'click'} to fly there and see ${SP_MODELS[n] ? 'its 3D model' : 'it'}</i>` });
       labels.push([s[0] + 7, s[1] - 4, n, 'rgba(140,235,210,0.9)', s[0], s[1], s[2], true]);
       continue;
     }

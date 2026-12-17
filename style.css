@@ -199,6 +199,15 @@ body.phone #spBar .spNight { margin-left: 0; }
 .spRoverNav button { background: #1b2436; color: #dfe6f3; border: 1px solid #3a4660; border-radius: 4px; padding: 4px 9px; cursor: pointer; }
 .spRoverNav button:disabled { opacity: 0.35; cursor: default; }
 body.phone #spRover { top: auto; bottom: 70px; }
+.spModel { position: relative; margin-top: 6px; height: 300px; border-radius: 4px; background: radial-gradient(circle at 50% 40%, #1d2638, #05070c 75%); overflow: hidden; }
+.spModel model-viewer { width: 100%; height: 100%; --poster-color: transparent; }
+.spModelMsg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 16px; color: #9aa6bd; }
+.spCraftBody { margin: 4px 0; position: relative; min-height: 40px; }
+.spCraftBody > .spModelMsg { position: static; padding: 14px 0; }
+.spRoverTabs { display: flex; gap: 6px; margin-top: 6px; }
+.spRoverTabs button { flex: 1; background: #1b2436; color: #cfd8ea; border: 1px solid #3a4660; border-radius: 4px; padding: 4px 8px; cursor: pointer; }
+.spRoverTabs button.on { background: #2b3a58; color: #fff; border-color: #6f8bc0; }
+body.phone .spModel { height: 240px; }
 
 /* ================================================================ Polish (2026-12-15): one theme over everything above */
 :root { --bg: #060810; --panel: #0b0f1a; --card: rgba(18,24,40,0.55); --line: #1e2740; --line2: #2c3856; --text: #dfe5f1; --dim: #8e99b3;
