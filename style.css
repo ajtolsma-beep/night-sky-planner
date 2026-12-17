@@ -208,6 +208,10 @@ body.phone #spRover { top: auto; bottom: 70px; }
 .spRoverTabs button { flex: 1; background: #1b2436; color: #cfd8ea; border: 1px solid #3a4660; border-radius: 4px; padding: 4px 8px; cursor: pointer; }
 .spRoverTabs button.on { background: #2b3a58; color: #fff; border-color: #6f8bc0; }
 body.phone .spModel { height: 240px; }
+.spWebbText { margin-top: 4px; max-height: 6.5em; overflow-y: auto; font-size: 0.92em; }
+#spRover .spCraftBody img { max-height: 34vh; object-fit: contain; }
+#spRover { max-height: calc(100% - 120px); overflow-y: auto; overscroll-behavior: contain; }
+body.phone #spRover { max-height: calc(100% - 150px); }
 
 /* ================================================================ Polish (2026-12-15): one theme over everything above */
 :root { --bg: #060810; --panel: #0b0f1a; --card: rgba(18,24,40,0.55); --line: #1e2740; --line2: #2c3856; --text: #dfe5f1; --dim: #8e99b3;

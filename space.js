@@ -253,6 +253,7 @@ function spCraftCard(name) {
     `<div class="spRoverSub">${m ? `Drag to turn it · ${IS_TOUCH ? 'pinch' : 'scroll'} to zoom · model: NASA` : ''}</div>`;
   card.querySelector('.spRoverX').onclick = () => { card.style.display = 'none'; };
   const body = card.querySelector('.spCraftBody');
+  if (name === 'James Webb') return spWebbCard(card, body);
   if (m) return spModelInto(body, name);
   body.innerHTML = '<div class="spModelMsg">No free 3D model of this one; looking for a picture…</div>';
   fetch('https://en.wikipedia.org/api/rest_v1/page/summary/' + SP_WIKI[name]).then(r => r.json()).then(j => {
@@ -261,6 +262,53 @@ function spCraftCard(name) {
     body.innerHTML = im ? `<a href="${j.content_urls.desktop.page}" target="_blank" rel="noopener"><img src="${(j.thumbnail || im).source}" alt="${esc(name)}"></a><div class="spRoverSub">Picture: Wikipedia</div>`
       : '<div class="spModelMsg">No picture found.</div>';
   }).catch(() => { body.innerHTML = "<div class='spModelMsg'>No free 3D model of this one, and no connection for a picture.</div>"; });
+}
+
+// Webb's newest released pictures, from ESA/Webb's image feed (it lets any page read it). Webb's raw frames go to the
+// science teams first (often for a year), so the newest pictures anyone can see are these releases.
+let SP_WEBB = null;
+function spWebbPics() {
+  if (!SP_WEBB) SP_WEBB = fetch('https://esawebb.org/images/feed/').then(r => r.text()).then(t => {
+    const doc = new DOMParser().parseFromString(t, 'text/xml');
+    return [...doc.querySelectorAll('item')].map(it => {
+      const g = k => (it.querySelector(k) || {}).textContent || '', enc = it.querySelector('enclosure');
+      const id = g('link').split('/').filter(Boolean).pop() || '';
+      const d = new DOMParser().parseFromString(g('description'), 'text/html');
+      return { id, title: g('title'), link: g('link'), when: new Date(g('pubDate')), src: enc ? enc.getAttribute('url') : '',
+        text: (d.body.textContent || '').trim().replace(/\s+/g, ' ') };
+    }).filter(p => p.src && !/^ann/.test(p.id) && !/artist|illustration|spectrum|diagram|composition|calendar|Hubble WFC3 image\)/i.test(p.title));
+  }).catch(e => { SP_WEBB = null; throw e; });
+  return SP_WEBB;
+}
+function spWebbCard(card, body) {
+  body.innerHTML = `<div class="spRoverTabs"><button data-v="pic" class="on">Latest picture</button><button data-v="model">3D model</button></div>` +
+    '<div class="spRoverPic"><div class="spModelMsg">Loading Webb\'s newest picture…</div></div><div class="spRoverModel" style="display:none"></div>';
+  card.lastElementChild.style.display = 'none';
+  for (const b of body.querySelectorAll('.spRoverTabs button')) b.onclick = () => {
+    const model = b.dataset.v === 'model';
+    for (const o of body.querySelectorAll('.spRoverTabs button')) o.classList.toggle('on', o === b);
+    body.querySelector('.spRoverPic').style.display = model ? 'none' : '';
+    const box = body.querySelector('.spRoverModel'); box.style.display = model ? '' : 'none';
+    card.lastElementChild.style.display = model ? '' : 'none';
+    if (model && !box.firstChild) spModelInto(box, 'James Webb');
+  };
+  let at = 0;
+  spWebbPics().then(pics => {
+    if (card.dataset.rover !== 'James Webb') return;
+    const box = body.querySelector('.spRoverPic');
+    if (!pics.length) { box.innerHTML = "<div class='spModelMsg'>No pictures in ESA/Webb's feed just now.</div>"; return; }
+    const show = () => {
+      const p = pics[at];
+      box.innerHTML = `<a href="${p.link}" target="_blank" rel="noopener"><img src="${p.src}" alt="${esc(p.title)}"></a>` +
+        `<div class="spRoverNav"><button data-d="1" ${at >= pics.length - 1 ? 'disabled' : ''}>‹ older</button>` +
+        `<span>${at === 0 ? 'Newest' : at + 1 + ' of ' + pics.length}</span><button data-d="-1" ${at === 0 ? 'disabled' : ''}>newer ›</button></div>` +
+        `<div class="spRoverSub"><b>${esc(p.title)}</b><br>Released ${isNaN(p.when) ? '' : p.when.toLocaleDateString([], { dateStyle: 'medium' })}` +
+        ` · <a href="${p.link}" target="_blank" rel="noopener">ESA/Webb page</a></div>` +
+        `<div class="spRoverSub spWebbText">${esc(p.text)}</div>`;
+      for (const b of box.querySelectorAll('.spRoverNav button')) b.onclick = () => { at = clamp(at + +b.dataset.d, 0, pics.length - 1); show(); };
+    };
+    show();
+  }).catch(() => { body.querySelector('.spRoverPic').innerHTML = "<div class='spModelMsg'>Couldn't reach ESA/Webb's picture feed just now.</div>"; });
 }
 
 function spBuild() {
@@ -829,7 +877,7 @@ function spDraw(full) {
       c.fillStyle = B.col; c.beginPath(); c.moveTo(s[0], s[1] - 4); c.lineTo(s[0] + 4, s[1]); c.lineTo(s[0], s[1] + 4); c.lineTo(s[0] - 4, s[1]); c.closePath(); c.fill();
       const au = spLen(P) / AU_KM, lh = spLen(spSub(P, PE)) / 299792.458 / 3600, info = SP.craft[n].info;
       SP.hits.push({ name: n, x: s[0], y: s[1], r: 7, z: s[2], lz: s[2], html: `<b>${n}</b><br>${esc(info)}<br>${au.toFixed(au < 2 ? 3 : 1)} AU from the Sun · ` +
-        (lh < 0.05 ? `${Math.round(spLen(spSub(P, PE))).toLocaleString()} km from Earth` : `its signal takes ${lh < 2 ? Math.round(lh * 60) + ' min' : lh.toFixed(1) + ' h'} to reach Earth`) + `<br><i>${IS_TOUCH ? 'tap' : 'click'} to fly there and see ${SP_MODELS[n] ? 'its 3D model' : 'it'}</i>` });
+        (lh < 0.05 ? `${Math.round(spLen(spSub(P, PE))).toLocaleString()} km from Earth` : `its signal takes ${lh < 2 ? Math.round(lh * 60) + ' min' : lh.toFixed(1) + ' h'} to reach Earth`) + `<br><i>${IS_TOUCH ? 'tap' : 'click'} to fly there and see ${n === 'James Webb' ? 'its newest picture' : SP_MODELS[n] ? 'its 3D model' : 'it'}</i>` });
       labels.push([s[0] + 7, s[1] - 4, n, 'rgba(140,235,210,0.9)', s[0], s[1], s[2], true]);
       continue;
     }
