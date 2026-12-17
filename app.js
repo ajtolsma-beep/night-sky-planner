@@ -744,10 +744,13 @@ function drawMoon(c, P, env) {
   else {
   c.save(); c.translate(p[0], p[1]); c.rotate(ang);
   c.fillStyle = 'rgb(30,32,38)'; c.beginPath(); c.arc(0, 0, rad, 0, 6.2832); c.fill();
-  const e = 1 - 2 * k, N = 48;
+  // Lit half plus the terminator's half-ellipse, drawn a pixel past the limb and clipped to it, so no dark rim or
+  // wedge shows where the two edges meet.
+  const e = 1 - 2 * k, R = rad + 1;
+  c.beginPath(); c.arc(0, 0, rad, 0, 6.2832); c.clip();
   c.fillStyle = '#f1eee3'; c.beginPath();
-  for (let i = 0; i <= N; i++) { const yy = -rad + 2 * rad * i / N; c.lineTo(Math.sqrt(Math.max(0, rad * rad - yy * yy)), yy); }
-  for (let i = N; i >= 0; i--) { const yy = -rad + 2 * rad * i / N; c.lineTo(e * Math.sqrt(Math.max(0, rad * rad - yy * yy)), yy); }
+  c.arc(0, 0, R, -Math.PI / 2, Math.PI / 2, false);
+  c.ellipse(0, 0, Math.max(0.01, Math.abs(e) * R), R, 0, Math.PI / 2, 3 * Math.PI / 2, e > 0);
   c.fill();
   c.restore();
   }
@@ -1882,8 +1885,13 @@ resize();
 computeHorizon();
 loadCatalog().then(() => requestRender(), e => setStatus('Star catalogue failed to load: ' + e.message))
   .then(() => { if (window.splashDone) splashDone(); })
-  .then(() => loadMilkyWay()).then(() => requestRender(), e => setStatus('Milky Way map failed to load: ' + e.message))
-  .then(() => loadMoonMap()).then(() => requestRender(), e => setStatus('Moon map failed to load: ' + e.message));
+  .then(() => loadMilkyWay()).then(() => requestRender(), e => setStatus('Milky Way map failed to load: ' + e.message));
+// The Moon's map is small: load it straight away, not behind the 15 MB Milky Way, and try again if it fails
+// (without it the Moon is drawn as a flat phase shape).
+(async function moonMap(tries) {
+  try { await loadMoonMap(); requestRender(); }
+  catch (e) { if (tries > 1) setTimeout(() => moonMap(tries - 1), 4000); else setStatus('Moon map failed to load: ' + e.message); }
+})(5);
 
 // Planets' night-side brightness: one setting, sliders in the Show panel and the orbit view.
 function setNight(v) {
