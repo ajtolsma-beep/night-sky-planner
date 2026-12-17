@@ -333,11 +333,14 @@ function spCraft3DSync() {
       el.innerHTML = '';
       const mv = document.createElement('model-viewer');
       for (const [k, v] of [['src', file], ['alt', ''], ['interaction-prompt', 'none'],
-        ['shadow-intensity', '0'], ['exposure', '1.15'], ['environment-image', 'neutral'], ['camera-orbit', '30deg 70deg auto'], ['disable-zoom', ''], ['disable-pan', '']]) mv.setAttribute(k, v);
+        ['shadow-intensity', '0'], ['exposure', '1.15'], ['environment-image', 'neutral'], ['disable-zoom', ''], ['disable-pan', ''], ['interpolation-decay', '40']]) mv.setAttribute(k, v);
       mv.addEventListener('load', () => { if (el.dataset.file === file) { SP.m3dShown = true; el.style.opacity = '1'; spDraw(true); } });
       el.appendChild(mv);
     }).catch(() => {});
   } else if (SP.m3dShown) el.style.opacity = '1';
+  // Turn with the view: dragging the space view walks round the craft, so its sides come into sight (it never spins by itself).
+  const mv = el.querySelector('model-viewer');
+  if (mv) { const o = `${(30 + SP.lon / D2R).toFixed(1)}deg ${clamp(70 - SP.lat / D2R, 5, 175).toFixed(1)}deg auto`; if (mv.getAttribute('camera-orbit') !== o) mv.setAttribute('camera-orbit', o); }
 }
 
 function spBuild() {
