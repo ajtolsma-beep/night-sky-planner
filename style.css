@@ -479,3 +479,7 @@ button:active { transform: scale(.93) !important; filter: brightness(1.25); tran
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* The flown-to spacecraft's 3D model, laid over the space view at the craft's spot. */
+#spCraft3D { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
+#spCraft3D model-viewer { width: 100%; height: 100%; background: transparent; --poster-color: transparent; filter: drop-shadow(0 0 6px rgba(111, 224, 196, 0.25)); }

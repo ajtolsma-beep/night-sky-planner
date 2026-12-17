@@ -311,6 +311,35 @@ function spWebbCard(card, body) {
   }).catch(() => { body.querySelector('.spRoverPic').innerHTML = "<div class='spModelMsg'>Couldn't reach ESA/Webb's picture feed just now.</div>"; });
 }
 
+// The flown-to spacecraft drawn as its 3D model at its spot (not to scale: at true size it would be a speck). A
+// transparent model viewer laid over the canvas, following the craft's screen position; taps go through to the map.
+function spCraft3DSync() {
+  SP.m3dQ = false;
+  const wrap = document.getElementById('spWrap'); if (!wrap) return;
+  let el = document.getElementById('spCraft3D');
+  const want = SP.on && SP.m3dPos;
+  if (!want) { if (el) el.style.opacity = '0'; SP.m3dShown = false; return; }
+  const [x, y, name] = SP.m3dPos, file = 'assets/craft/' + SP_MODELS[name][0];
+  const size = SP.m3dSize = Math.round(clamp(Math.min(wrap.clientWidth, wrap.clientHeight) * 0.34, 130, 300));
+  if (!el) {
+    el = document.createElement('div'); el.id = 'spCraft3D'; wrap.insertBefore(el, document.getElementById('spTip'));
+  }
+  el.style.width = el.style.height = size + 'px';
+  el.style.transform = `translate(${Math.round(x - size / 2)}px, ${Math.round(y - size / 2)}px)`;
+  if (el.dataset.file !== file) {
+    el.dataset.file = file; SP.m3dShown = false; el.style.opacity = '0';
+    spModelViewer().then(() => {
+      if (el.dataset.file !== file) return;
+      el.innerHTML = '';
+      const mv = document.createElement('model-viewer');
+      for (const [k, v] of [['src', file], ['alt', ''], ['auto-rotate', ''], ['auto-rotate-delay', '0'], ['rotation-per-second', '14deg'], ['interaction-prompt', 'none'],
+        ['shadow-intensity', '0'], ['exposure', '1.15'], ['environment-image', 'neutral'], ['camera-orbit', '30deg 70deg auto'], ['disable-zoom', ''], ['disable-pan', '']]) mv.setAttribute(k, v);
+      mv.addEventListener('load', () => { if (el.dataset.file === file) { SP.m3dShown = true; el.style.opacity = '1'; spDraw(true); } });
+      el.appendChild(mv);
+    }).catch(() => {});
+  } else if (SP.m3dShown) el.style.opacity = '1';
+}
+
 function spBuild() {
   const wrap = document.getElementById('skyWrap');
   const box = document.createElement('div'); box.id = 'spWrap';
@@ -474,7 +503,8 @@ function spBlend(d) {
   const r = spLen(spPos(SP.focus, SP.t || A.MakeTime(currentDate())));
   // Stay on the planet until its farthest moons are in view, then slide toward the Sun.
   const far = SP_ALLM && SP.showMinor !== false ? SP_ALLM.reduce((m, x) => x[0] === SP.focus ? Math.max(m, x[2] * (1 + x[3])) : m, 0) : 0;
-  const a = Math.log(Math.max(4e6, far * 2.6)), b = Math.log(Math.max(1.8 * r, 6e6, far * 12)), u = clamp((Math.log(d) - a) / (b - a), 0, 1);
+  const a = Math.log(Math.max(4e6, far * 2.6, spIsCraft(SP.focus) ? Math.max(r * 0.02, spFlyD(SP.focus) * 1.3) : 0)),   // a far craft (Voyager) stays centred until well zoomed out
+    b = Math.max(a + 1, Math.log(Math.max(1.8 * r, 6e6, far * 12))), u = clamp((Math.log(d) - a) / (b - a), 0, 1);
   return u * u * (3 - 2 * u);
 }
 
@@ -789,6 +819,7 @@ function spGlobe(c, cam, name, P, R, w, h, full) {
 }
 
 function spDraw(full) {
+  SP.m3dPos = null; if (!SP.m3dQ) { SP.m3dQ = true; queueMicrotask(spCraft3DSync); }   // the craft's 3D model goes where this frame puts it
   if (!SP.on) return;
   const cv = document.getElementById('spCan'), wrap = document.getElementById('skyWrap'), w = wrap.clientWidth, h = wrap.clientHeight;
   const dp = DPR();
@@ -874,11 +905,13 @@ function spDraw(full) {
     }
     if (B.craft) {                                      // a spacecraft: a small diamond, its name and what it is
       if (!s) continue;
-      c.fillStyle = B.col; c.beginPath(); c.moveTo(s[0], s[1] - 4); c.lineTo(s[0] + 4, s[1]); c.lineTo(s[0], s[1] + 4); c.lineTo(s[0] - 4, s[1]); c.closePath(); c.fill();
+      const big = n === SP.focus && SP_MODELS[n] && s[2] > 0;   // the one flown to: its 3D model, sitting on its path
+      if (big) SP.m3dPos = [s[0], s[1], n];
+      if (!big || !SP.m3dShown) c.fillStyle = B.col; if (!big || !SP.m3dShown) { c.beginPath(); c.moveTo(s[0], s[1] - 4); c.lineTo(s[0] + 4, s[1]); c.lineTo(s[0], s[1] + 4); c.lineTo(s[0] - 4, s[1]); c.closePath(); c.fill(); }
       const au = spLen(P) / AU_KM, lh = spLen(spSub(P, PE)) / 299792.458 / 3600, info = SP.craft[n].info;
-      SP.hits.push({ name: n, x: s[0], y: s[1], r: 7, z: s[2], lz: s[2], html: `<b>${n}</b><br>${esc(info)}<br>${au.toFixed(au < 2 ? 3 : 1)} AU from the Sun · ` +
+      SP.hits.push({ name: n, x: s[0], y: s[1], r: big && SP.m3dShown ? 40 : 7, z: s[2], lz: s[2], html: `<b>${n}</b><br>${esc(info)}<br>${au.toFixed(au < 2 ? 3 : 1)} AU from the Sun · ` +
         (lh < 0.05 ? `${Math.round(spLen(spSub(P, PE))).toLocaleString()} km from Earth` : `its signal takes ${lh < 2 ? Math.round(lh * 60) + ' min' : lh.toFixed(1) + ' h'} to reach Earth`) + `<br><i>${IS_TOUCH ? 'tap' : 'click'} to fly there and see ${n === 'James Webb' ? 'its newest picture' : SP_MODELS[n] ? 'its 3D model' : 'it'}</i>` });
-      labels.push([s[0] + 7, s[1] - 4, n, 'rgba(140,235,210,0.9)', s[0], s[1], s[2], true]);
+      labels.push([s[0] + (big && SP.m3dShown ? SP.m3dSize * 0.42 : 7), s[1] - 4, n, 'rgba(140,235,210,0.9)', s[0], s[1], s[2], true]);
       continue;
     }
     if (!s) { if (dist < B.R * 40 && n !== 'Sun') spGlobe(c, cam, n, P, B.R, w, h, full); continue; }
