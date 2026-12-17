@@ -323,9 +323,10 @@ function spCraft3DSync() {
   // Zooming in or out changes the model's size: at the arrival distance it's about a third of the view; zoomed all
   // the way in it fills the screen; zoomed out it shrinks back to the diamond.
   // Zooming out beyond the arrival distance it shrinks as a real object would (size falls with distance), like the planets.
-  const short = Math.min(wrap.clientWidth, wrap.clientHeight), base = clamp(short * 0.13, 50, 110), top = Math.min(1200, short * 0.95);
-  const fd = spFlyD(name), md = spMinD(name), d = Math.max(SP.d, md);
-  const size = SP.m3dSize = Math.round(d >= fd ? base * fd / d : Math.min(top, base * Math.pow(fd / d, Math.log(top / base) / Math.log(fd / md))));
+  // Its size falls with distance exactly as a real object's would: it fills the view at the closest zoom (3,000 km),
+  // so it behaves like a body a few hundred km across, always far smaller than a planet beside it, and vanishes as you pull back.
+  const short = Math.min(wrap.clientWidth, wrap.clientHeight), top = Math.min(1200, short * 0.95);
+  const size = SP.m3dSize = Math.round(top * spMinD(name) / Math.max(SP.d, spMinD(name)));
   if (size < 14) { if (el) el.style.opacity = '0'; SP.m3dShown = false; SP.m3dSmall = true; return; }
   if (SP.m3dSmall) { SP.m3dSmall = false; if (el && el.querySelector('model-viewer')?.loaded) SP.m3dShown = true; }
   if (!el) {
@@ -505,6 +506,7 @@ function spMinD(name) {
   return SP_BODIES[name].R * (name === 'Sun' ? 3 : 2.2);
 }
 function spFlyD(name) {
+  if (spIsCraft(name) && SP_MODELS[name]) return 25000;   // close enough that its 3D model shows (zoom out for its path)
   if (spIsCraft(name)) return SP.craft[name].centre === 'earth' || name === 'Juno' ? 2.5e6 : 0.2 * AU_KM;   // near enough to see where it is
   return name === 'Earth' ? SP_BODIES.Earth.R * 3.2 : spMinD(name) * 1.7;
 }
