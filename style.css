@@ -515,3 +515,34 @@ body.phone #dock #modeSeg { order: 0; margin-left: 0; }
 body.phone #dock #featWrap { order: 1; margin-left: auto; }
 body.phone #dock #lensBar { order: 3; flex: 1 1 0; }
 body.phone #dock #playBtn { order: 4; margin-left: auto; }
+
+/* v39: one look for the dock. Every piece is the same height; Photo/Explore is a segmented strip like the lenses;
+   the Features stack is one width; cards open above the dock. */
+#dock { --dockH: 38px; }
+body.phone #dock { --dockH: 46px; }
+#dock #lensBar { height: var(--dockH); box-sizing: border-box; align-items: stretch; }
+#dock #lensBar button { display: flex; align-items: center; justify-content: center; }
+#dock #playBtn { width: var(--dockH) !important; height: var(--dockH); padding: 0 !important; justify-content: center; border-radius: 999px; font-size: 15px; }
+#dock #featBtn, #dock #featMenu button { height: var(--dockH); box-sizing: border-box; }
+#dock .ic { display: inline-block; width: 1.1em; text-align: center; }
+/* Photo / Explore: a two-segment strip, the chosen one lit. */
+#dock #modeSeg { height: var(--dockH); box-sizing: border-box; padding: 3px; gap: 3px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glassLine);
+  -webkit-backdrop-filter: blur(10px) saturate(1.3); backdrop-filter: blur(10px) saturate(1.3); box-shadow: 0 4px 14px rgba(0,0,0,0.45); }
+#dock #modeSeg button { height: 100%; box-sizing: border-box; border: 0 !important; border-radius: 999px !important; background: transparent; box-shadow: none;
+  padding: 0 14px !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+#dock #modeSeg button.on { background: linear-gradient(135deg, #3b6fe0, #2b8fd0); color: #fff; }
+body.console #dock #modeSeg { border: 0; background: rgba(8,10,20,0.85); }
+body.console #dock #modeSeg button { background: rgba(180,162,240,0.14); color: #e2dbff; }
+body.console #dock #modeSeg button:first-child { border-radius: 999px 4px 4px 999px !important; }
+body.console #dock #modeSeg button:last-child { border-radius: 4px 999px 999px 4px !important; }
+body.console #dock #modeSeg button.on { background: var(--amber); color: #120a00; }
+/* Features: the stack is as wide as its widest button, every button the same width. */
+#featMenu { align-items: stretch; width: max-content; }
+#featMenu button { justify-content: flex-start; }
+body.console #skyTools #featBtn { --cap: var(--peri); }
+/* Cards open clear of the dock. */
+#eclCard, #solveCard { bottom: 72px; }
+body.phone #eclCard, body.phone #whatCard, body.phone #solveCard { bottom: 132px; }
+body.phone.explore #eclCard, body.phone.explore #whatCard, body.phone.explore #solveCard { bottom: 132px; }
+#dock #lensBar { overflow-x: auto; overflow-y: hidden; }
+body.phone #dock #lensBar { overflow: hidden; }
