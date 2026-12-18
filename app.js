@@ -40,7 +40,7 @@ const S = {
   aperture: 2.8, pitch: 5.9,
   az: 180, alt: 15, bortle: 3, look: 'photo', night: 0.08,   // night: planets' dark-side brightness (0-1)
   mode: 'photo',                                   // 'photo': the camera's frame and exposure; 'explore': just the sky
-  show: { stars: true, lines: true, mw: true, planets: true, labels: true, grid: true, terrain: true, buildings: false, dso: true, spots: true },
+  show: { stars: true, lines: true, mw: true, planets: true, labels: true, grid: true, terrain: true, buildings: false, moonSites: true, dso: true, spots: true },
   horizon: null,                                   // Float32Array(720): terrain altitude (deg) every 0.5° of azimuth
 };
 (function loadSaved() {
@@ -742,7 +742,7 @@ function drawMoon(c, P, env) {
   const g = c.createRadialGradient(p[0], p[1], rad, p[0], p[1], rad * 5);
   g.addColorStop(0, `rgba(230,232,240,${0.35 * k * env.lunarL})`); g.addColorStop(1, 'rgba(230,232,240,0)');
   c.fillStyle = g; c.beginPath(); c.arc(p[0], p[1], rad * 5, 0, 6.2832); c.fill();
-  if (rad >= 6 && MOONTEX.data) drawMoonDisc(c, p, rad, P, env, RSTEP);
+  if (rad >= 6 && MOONTEX.data) { drawMoonDisc(c, p, rad, P, env, RSTEP); if (S.show.moonSites) drawMoonSites(c, p, rad, P, env); else MOON_SITE_HITS = []; }
   else {
   c.save(); c.translate(p[0], p[1]); c.rotate(ang);
   c.fillStyle = 'rgb(30,32,38)'; c.beginPath(); c.arc(0, 0, rad, 0, 6.2832); c.fill();
@@ -1673,6 +1673,11 @@ function lensBarMark() {
   lensBarMark();
 })();
 $('sysBtn').addEventListener('click', () => enterSpace('system'));
+// Moon sites: the Features button and the Settings checkbox are one switch.
+function moonSitesMark() { $('msBtn').classList.toggle('on', !!S.show.moonSites); const cb = document.querySelector('[data-show=moonSites]'); if (cb) cb.checked = !!S.show.moonSites; }
+$('msBtn').addEventListener('click', () => { S.show.moonSites = !S.show.moonSites; moonSitesMark(); save(); requestRender(); });
+document.querySelector('[data-show=moonSites]').addEventListener('change', moonSitesMark);
+moonSitesMark();
 // Features: a pull-up holding the tools; picking one folds it away, as does a tap anywhere else.
 function featOpen(on) { $('featWrap').classList.toggle('open', on); $('featBtn').classList.toggle('on', on); }
 $('featBtn').addEventListener('click', () => featOpen(!$('featWrap').classList.contains('open')));

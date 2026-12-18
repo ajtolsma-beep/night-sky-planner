@@ -586,6 +586,73 @@ function drawMoonDisc(c, p, rad, P, env, step) {
   c.imageSmoothingEnabled = true;
   c.drawImage(moonCan, p[0] - rad, p[1] - rad, rad * 2, rad * 2);
 }
+// Sites of interest on the Moon: seas, craters and landing sites, at their selenographic lat/lon (east positive).
+// tier: 1 = shown once the disc is ~70 px across, 2 = ~150 px, 3 = ~300 px. kind: m sea, c crater, f feature, l landing.
+const MOON_SITES = [
+  ['Mare Imbrium', 32.8, -15.6, 1, 'm'], ['Mare Serenitatis', 28.0, 17.5, 1, 'm'], ['Mare Tranquillitatis', 8.5, 31.4, 1, 'm'],
+  ['Mare Crisium', 17.0, 59.1, 1, 'm'], ['Mare Fecunditatis', -7.8, 51.3, 1, 'm'], ['Mare Nectaris', -15.2, 35.5, 1, 'm'],
+  ['Mare Nubium', -21.3, -16.6, 1, 'm'], ['Oceanus Procellarum', 18.4, -57.4, 1, 'm'], ['Mare Frigoris', 56.0, 1.4, 1, 'm'],
+  ['Mare Humorum', -24.4, -38.6, 1, 'm'], ['Mare Vaporum', 13.3, 3.6, 2, 'm'], ['Mare Insularum', 7.5, -30.9, 2, 'm'],
+  ['Mare Cognitum', -10.0, -23.1, 3, 'm'], ['Sinus Iridum', 44.1, -31.5, 2, 'm'],
+  ['Tycho', -43.3, -11.2, 1, 'c'], ['Copernicus', 9.6, -20.1, 1, 'c'], ['Kepler', 8.1, -38.0, 2, 'c'], ['Aristarchus', 23.7, -47.4, 2, 'c'],
+  ['Plato', 51.6, -9.4, 2, 'c'], ['Clavius', -58.4, -14.4, 2, 'c'], ['Grimaldi', -5.2, -68.6, 2, 'c'], ['Theophilus', -11.4, 26.4, 2, 'c'],
+  ['Langrenus', -8.9, 61.0, 2, 'c'], ['Petavius', -25.1, 60.4, 2, 'c'], ['Ptolemaeus', -9.3, -1.9, 2, 'c'], ['Archimedes', 29.7, -4.0, 2, 'c'],
+  ['Posidonius', 31.8, 29.9, 3, 'c'], ['Eratosthenes', 14.5, -11.3, 3, 'c'], ['Alphonsus', -13.4, -3.2, 3, 'c'], ['Arzachel', -18.2, -1.9, 3, 'c'],
+  ['Gassendi', -17.6, -40.1, 3, 'c'], ['Schickard', -44.3, -55.3, 3, 'c'], ['Maginus', -50.0, -6.2, 3, 'c'], ['Stevinus', -32.5, 54.2, 3, 'c'],
+  ['Montes Apenninus', 18.9, -3.7, 2, 'f'], ['Vallis Alpes', 48.5, 3.2, 3, 'f'], ['Rupes Recta', -22.1, -7.8, 3, 'f'], ['Montes Alpes', 46.4, -0.8, 3, 'f'],
+  ['Apollo 11', 0.674, 23.473, 2, 'l'], ['Apollo 12', -3.012, -23.422, 2, 'l'], ['Apollo 14', -3.645, -17.471, 2, 'l'],
+  ['Apollo 15', 26.132, 3.634, 2, 'l'], ['Apollo 16', -8.973, 15.500, 2, 'l'], ['Apollo 17', 20.191, 30.772, 2, 'l'],
+  ['Luna 9', 7.08, -64.37, 3, 'l'], ['Luna 2', 29.1, 0.0, 3, 'l'], ["Chang'e 3", 44.12, -19.51, 3, 'l'],
+];
+let MOON_SITE_HITS = [];
+function drawMoonSites(c, p, rad, P, env) {
+  MOON_SITE_HITS = [];
+  const tier = rad >= 300 ? 3 : rad >= 150 ? 2 : rad >= 70 ? 1 : 0;
+  if (!tier) return;
+  const time = A.MakeTime(env.date), m = env.moonEnu;
+  const rs = norm(P.r.map((v, i) => v - (P.r[0] * m[0] + P.r[1] * m[1] + P.r[2] * m[2]) * m[i]));
+  const us = norm(P.u.map((v, i) => v - (P.u[0] * m[0] + P.u[1] * m[1] + P.u[2] * m[2]) * m[i]));
+  const M = enu2eqj(env, m), Re = enu2eqj(env, rs), Ue = enu2eqj(env, us);
+  const ax = A.RotationAxis(A.Body.Moon, time), pole = [ax.north.x, ax.north.y, ax.north.z];
+  const a0 = Math.atan2(pole[1], pole[0]), W0 = ax.spin * D2R, node = [-Math.sin(a0), Math.cos(a0), 0], pxn = cross(pole, node);
+  const X = [0, 1, 2].map(i => Math.cos(W0) * node[i] + Math.sin(W0) * pxn[i]), Y = cross(pole, X);
+  const sg = A.GeoVector(A.Body.Sun, time, true), mg = A.GeoVector(A.Body.Moon, time, true);
+  const Sd = norm([sg.x - mg.x, sg.y - mg.y, sg.z - mg.z]);
+  const boxes = [], fs = rad >= 300 ? 12 : 11;
+  c.save(); c.textAlign = 'center'; c.lineJoin = 'round';
+  for (let t = 1; t <= tier; t++) for (const [name, la, lo, ti, kind] of MOON_SITES) {
+    if (ti !== t) continue;
+    const cl = Math.cos(la * D2R), v = [0, 1, 2].map(i => cl * Math.cos(lo * D2R) * X[i] + cl * Math.sin(lo * D2R) * Y[i] + Math.sin(la * D2R) * pole[i]);
+    const w = -(v[0] * M[0] + v[1] * M[1] + v[2] * M[2]);
+    if (w < 0.18) continue;                                         // too close to the limb (or round the back)
+    const x = p[0] + rad * (v[0] * Re[0] + v[1] * Re[1] + v[2] * Re[2]), y = p[1] - rad * (v[0] * Ue[0] + v[1] * Ue[1] + v[2] * Ue[2]);
+    const lit = v[0] * Sd[0] + v[1] * Sd[1] + v[2] * Sd[2] > 0;
+    const sea = kind === 'm', land = kind === 'l';
+    c.font = sea ? `italic ${fs}px Segoe UI` : land ? `600 ${fs - 1}px Segoe UI` : `${fs - 1}px Segoe UI`;
+    const tw = c.measureText(name).width;
+    // Try above the marker, then below, then to each side; a label with no free spot is left off.
+    const spots = sea ? [[0, 4]] : [[0, -7], [0, fs + 5], [tw / 2 + 6, 4], [-tw / 2 - 6, 4]];
+    let tx = 0, ty = 0, box = null;
+    for (const [dx, dy] of spots) {
+      const bx = [x + dx - tw / 2 - 2, y + dy - fs, x + dx + tw / 2 + 2, y + dy + 3];
+      if (!boxes.some(b => bx[0] < b[2] && bx[2] > b[0] && bx[1] < b[3] && bx[3] > b[1])) { box = bx; tx = x + dx; ty = y + dy; break; }
+    }
+    if (!box) continue;
+    boxes.push(box, [x - 4, y - 4, x + 4, y + 4]);
+    c.globalAlpha = lit ? 1 : 0.6;
+    const col = land ? '#ffc46b' : sea ? '#c9dcff' : '#f2efe6';
+    if (!sea) {                                                     // a small marker on the spot
+      c.fillStyle = col; c.strokeStyle = 'rgba(0,0,0,0.7)'; c.lineWidth = 1.5;
+      c.beginPath();
+      if (land) { c.moveTo(x, y - 3.5); c.lineTo(x + 3.5, y); c.lineTo(x, y + 3.5); c.lineTo(x - 3.5, y); c.closePath(); }
+      else c.arc(x, y, 2, 0, 6.2832);
+      c.stroke(); c.fill();
+    }
+    c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,0.75)'; c.strokeText(name, tx, ty); c.fillStyle = col; c.fillText(name, tx, ty);
+    MOON_SITE_HITS.push({ name, kind, lat: la, lon: lo, x, y, r: 10 });
+  }
+  c.restore();
+}
 function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
 
 // Target picker: the Messier list by number, then the other favourites by name.
@@ -971,6 +1038,10 @@ function whatIs(x, y) {
     if (p && Math.hypot(p[0] - x, p[1] - y) < Math.max(10, P.fpx * Math.tan(rDeg * D2R)))
       rows.push(cardRow(nm, nm === 'Moon' ? `Earth's Moon · ${Math.round(env.moonFrac * 100)}% lit` : 'The Sun', [['Wikipedia', `https://en.wikipedia.org/wiki/${nm}`]]));
   }
+  { let best = null, bd = 14;                     // a site on the Moon's face
+    for (const h of MOON_SITE_HITS) { const d = Math.hypot(h.x - x, h.y - y); if (d < bd) { bd = d; best = h; } }
+    if (best) rows.unshift(cardRow(best.name, `${{ m: 'Lunar sea', c: 'Lunar crater', f: 'Lunar feature', l: 'Landing site' }[best.kind]} · ${Math.abs(best.lat).toFixed(1)}°${best.lat >= 0 ? 'N' : 'S'} ${Math.abs(best.lon).toFixed(1)}°${best.lon >= 0 ? 'E' : 'W'}`,
+      [['Wikipedia', wikiGo(best.kind === 'c' ? best.name + ' (crater)' : best.name)]])); }
   const o = S.show.dso ? dsoAt(x, y) : null;
   if (o) rows.push(cardRow(o.name, `${o.type || 'Deep-sky target'} · ${o.size}′ across`, [['Wikipedia', dsoWiki(o)]]));
   const head = `<div class="whead"><b>What is this?</b><span>RA ${fmtRA(s.ra)} · Dec ${fmtDec(s.dec)} · alt ${s.alt.toFixed(1)}° az ${s.az.toFixed(1)}°</span><button class="wclose" title="Close">×</button></div>`;
