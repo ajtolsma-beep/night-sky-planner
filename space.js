@@ -358,6 +358,7 @@ function spBuild() {
     <div id="spBar"><button id="spBack">← Back to the ground</button><b id="spName"></b><span id="spInfo"></span>
       <label class="spNight" title="Brighten the planets' night sides">Night side <input type="range" class="nightSlider" min="0" max="100" step="1"> <span class="nightVal"></span></label>
       <label class="spCraftT" title="Show or hide the hundreds of small moons (the big, named ones always show)"><input type="checkbox" id="spMinorOn"> Minor moons</label>
+      <label class="spCraftT" title="Label seas, craters and landing sites as you close in on the Moon"><input type="checkbox" id="spMoonSitesOn"> Moon sites</label>
       <label class="spCraftT" title="Show or hide the spacecraft (Voyager, New Horizons…) and their paths"><input type="checkbox" id="spCraftOn"> Spacecraft</label>
       <span class="spGo">Fly to <select id="spGo"></select></span>
 </div>
@@ -375,6 +376,8 @@ function spBuild() {
   for (const el of document.querySelectorAll('#spBar .nightVal')) el.textContent = Math.round((S.night ?? 0.08) * 100) + '%';
   // Minor moons on or off, remembered between visits.
   SP.showMinor = localStorage.getItem('nsp.minor') !== '0';
+  const ms = document.getElementById('spMoonSitesOn'); ms.checked = !!S.show.moonSites;
+  ms.onchange = () => { S.show.moonSites = ms.checked; const cb = document.querySelector('[data-show=moonSites]'); if (cb) cb.checked = ms.checked; save(); spDraw(true); };
   const mt = document.getElementById('spMinorOn'); mt.checked = SP.showMinor;
   mt.addEventListener('change', () => {
     SP.showMinor = mt.checked; localStorage.setItem('nsp.minor', mt.checked ? '1' : '0');
@@ -968,6 +971,17 @@ function spDraw(full) {
         SP.hits.push({ name: r.name, nofly: true, rover: r.name, x: sp[0] + 4, y: sp[1] - 10, r: 14, z: sp[2] - 1, lz: sp[2],
           html: `<b>${r.name}</b><br>${r.where}<br><i>${IS_TOUCH ? 'tap' : 'click'} for its newest picture</i>` });
       }
+    }
+    if (n === 'Moon' && S.show.moonSites && rp >= 70) {            // the Moon's seas, craters and landing sites
+      const F = spFrame('Moon', SP.t), sun = norm(spSub([0, 0, 0], P));
+      const sites = moonSiteLabels(c, rp, (la, lo) => {
+        la *= D2R; lo *= D2R;
+        const H = [0, 1, 2].map(i => Math.cos(la) * (Math.cos(lo) * F.X[i] + Math.sin(lo) * F.Y[i]) + Math.sin(la) * F.pole[i]);
+        const G = spAdd(P, H, B.R), sp = proj(G); if (!sp) return null;
+        return [sp[0], sp[1], spDot(H, norm(spSub(C, G))), spDot(H, sun) > 0];
+      });
+      for (const h of sites) SP.hits.push({ name: h.name, nofly: true, x: h.x, y: h.y, r: 10, z: s[2] - 1, lz: s[2],
+        html: `<b>${h.name}</b><br>${MOON_KIND[h.kind]} · ${Math.abs(h.lat).toFixed(1)}°${h.lat >= 0 ? 'N' : 'S'} ${Math.abs(h.lon).toFixed(1)}°${h.lon >= 0 ? 'E' : 'W'}` });
     }
     if (rp >= 2.5) discs.push([s[0], s[1], rp, s[2]]);
     const lit = n === 'Sun' ? '' : `${(spLen(P) / AU_KM).toFixed(2)} AU from the Sun`;

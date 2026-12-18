@@ -742,7 +742,7 @@ function drawMoon(c, P, env) {
   const g = c.createRadialGradient(p[0], p[1], rad, p[0], p[1], rad * 5);
   g.addColorStop(0, `rgba(230,232,240,${0.35 * k * env.lunarL})`); g.addColorStop(1, 'rgba(230,232,240,0)');
   c.fillStyle = g; c.beginPath(); c.arc(p[0], p[1], rad * 5, 0, 6.2832); c.fill();
-  if (rad >= 6 && MOONTEX.data) { drawMoonDisc(c, p, rad, P, env, RSTEP); if (S.show.moonSites) drawMoonSites(c, p, rad, P, env); else MOON_SITE_HITS = []; }
+  if (rad >= 6 && MOONTEX.data) drawMoonDisc(c, p, rad, P, env, RSTEP);
   else {
   c.save(); c.translate(p[0], p[1]); c.rotate(ang);
   c.fillStyle = 'rgb(30,32,38)'; c.beginPath(); c.arc(0, 0, rad, 0, 6.2832); c.fill();
@@ -1673,11 +1673,6 @@ function lensBarMark() {
   lensBarMark();
 })();
 $('sysBtn').addEventListener('click', () => enterSpace('system'));
-// Moon sites: the Features button and the Settings checkbox are one switch.
-function moonSitesMark() { $('msBtn').classList.toggle('on', !!S.show.moonSites); const cb = document.querySelector('[data-show=moonSites]'); if (cb) cb.checked = !!S.show.moonSites; }
-$('msBtn').addEventListener('click', () => { S.show.moonSites = !S.show.moonSites; moonSitesMark(); save(); requestRender(); });
-document.querySelector('[data-show=moonSites]').addEventListener('change', moonSitesMark);
-moonSitesMark();
 // Features: a pull-up holding the tools; picking one folds it away, as does a tap anywhere else.
 function featOpen(on) { $('featWrap').classList.toggle('open', on); $('featBtn').classList.toggle('on', on); }
 $('featBtn').addEventListener('click', () => featOpen(!$('featWrap').classList.contains('open')));
@@ -2042,3 +2037,5 @@ const CONSOLE_ON = () => document.body.classList.contains('console');
   const tick = () => { const m = currentDate().getTime() / 86400000 + 40587; $('mjd').textContent = 'MJD ' + m.toFixed(3); };
   tick(); setInterval(tick, 1000);
 })();
+// The Settings checkbox and Solar system's "Moon sites" box are one switch.
+document.querySelector('[data-show=moonSites]').addEventListener('change', e => { const b = document.getElementById('spMoonSitesOn'); if (b) b.checked = e.target.checked; if (typeof SP !== 'undefined' && SP.on) spDraw(true); });
