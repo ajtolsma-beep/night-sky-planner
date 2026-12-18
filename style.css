@@ -554,3 +554,80 @@ body.phone.explore #dock::before { display: none; }
 body.phone.explore #dock #playBtn { order: 5; margin-left: 0; }
 body.phone #dock #modeSeg button { padding: 0 11px !important; }
 body.console #skyTools #featBtn { --cap: var(--amber); }
+
+/* ---------------------------------------------------------------- Terminal look (green screen)
+   A late-70s ship's-computer terminal: green phosphor on black, square panels, a terminal face, scanlines and a faint flicker.
+   Builds on the console layout (body.console.term) and only recolours and squares it off. VT323 is OFL (assets/fonts). */
+@font-face { font-family: "VT323"; src: url("assets/fonts/VT323.ttf") format("truetype"); font-display: swap; }
+body.console.term {
+  --g: #4dff88; --g2: #b6ffcc; --gd: #1d6b3a; --warn: #ffb000;
+  --amber: var(--g); --amber2: var(--g2); --lav: #3fd979; --peri: #34b866; --sky: #8cffb0; --rust: var(--warn); --mint: #7dffc4; --acc: var(--g); --acc2: var(--g2);
+  --cond: "VT323", ui-monospace, "Consolas", monospace; --mono: "VT323", ui-monospace, "Consolas", monospace;
+  --bg: #010402; --panel: #020a04; --card: rgba(0,24,10,0.55); --line: #0f3a1e; --line2: #1d6b3a; --text: #b8ffcc; --dim: #4fa86a;
+  --glass: rgba(0,14,6,0.84); --glassLine: rgba(77,255,136,0.3);
+  background: var(--bg); color: var(--text); font-family: var(--mono); font-size: 16px; font-size-adjust: 0.47;
+  text-shadow: 0 0 5px rgba(77,255,136,0.35);
+}
+body.console.term *:not(.leaflet-container *) { border-radius: 0 !important; }
+body.console.term #side { background: repeating-linear-gradient(0deg, rgba(77,255,136,0.025) 0 1px, transparent 1px 3px), #010402; border-right: 1px solid var(--line2); scrollbar-color: var(--gd) transparent; }
+body.console.term #side::-webkit-scrollbar-thumb { background: var(--gd); }
+body.console.term #side header { background: rgba(77,255,136,0.06); border-bottom: 1px solid var(--g); box-shadow: 0 1px 0 #010402, 0 3px 0 var(--gd); }
+body.console.term #side h1 { color: var(--g2); font-size: 21px; letter-spacing: 1.5px; white-space: nowrap; font-weight: 400; text-shadow: 0 0 8px rgba(77,255,136,0.6); }
+body.console.term #side h1 .logo { filter: grayscale(1) sepia(1) hue-rotate(80deg) saturate(4) brightness(.9); box-shadow: 0 0 0 1px var(--g); }
+body.console.term .hSub { color: var(--g); font-size: 12px; letter-spacing: 1.5px; font-weight: 400; }
+body.console.term .hSub::after { content: "\2588"; margin-left: 4px; animation: termBlink 1.1s steps(1) infinite; }
+@keyframes termBlink { 50% { opacity: 0; } }
+body.console.term #mjd { color: var(--g2); font-size: 12px; }
+body.console.term section { background: rgba(0,20,8,0.45); border: 1px solid var(--line2); margin: 10px; padding: 10px 12px; }
+body.console.term section::before { display: none; }
+body.console.term section h2 { color: var(--g2); font-size: 18px; font-weight: 400; letter-spacing: 3px; border-bottom: 1px dashed var(--gd); padding-bottom: 3px; }
+body.console.term section h2::before { content: "[" counter(sec, decimal-leading-zero) "]"; background: none; color: var(--g); padding: 0; border: 0; font-weight: 400; }
+body.console.term section h2::after { display: none; }
+body.console.term .row label, body.console.term .checks label, body.console.term details summary { color: var(--g); font-size: 16px; letter-spacing: 1px; }
+body.console.term .hint, body.console.term .readout, body.console.term #info { color: var(--text); font-size: 15px; }
+body.console.term input, body.console.term select { background: #000; border: 1px solid var(--gd); color: var(--g2); font-size: 16px; caret-color: var(--g); }
+body.console.term input:focus, body.console.term select:focus { border-color: var(--g); box-shadow: 0 0 0 1px var(--g), 0 0 10px rgba(77,255,136,0.35); }
+body.console.term button { background: #000; border: 1px solid var(--g); color: var(--g); font-size: 16px; font-weight: 400; letter-spacing: 2px; }
+body.console.term button:hover { background: var(--g); color: #000; text-shadow: none; }
+body.console.term .presets button { background: transparent; border: 1px solid var(--g); color: var(--g); font-weight: 400; }
+body.console.term .presets button:hover { background: var(--g); color: #000; }
+body.console.term #redBtn { background: #000; border-color: var(--warn); color: var(--warn); text-shadow: 0 0 5px rgba(255,176,0,0.4); }
+body.console.term input[type=checkbox], body.console.term input[type=radio] { accent-color: var(--g); }
+body.console.term input[type=range]::-webkit-slider-runnable-track { height: 4px; background: var(--gd); opacity: 1; }
+body.console.term input[type=range]::-webkit-slider-thumb { width: 10px; height: 18px; margin-top: -7px; background: var(--g); box-shadow: 0 0 8px rgba(77,255,136,0.7); }
+body.console.term input[type=range]::-moz-range-track { height: 4px; background: var(--gd); }
+body.console.term input[type=range]::-moz-range-thumb { width: 10px; height: 18px; background: var(--g); }
+/* Panels over the sky */
+body.console.term #hud { background: rgba(0,10,4,0.86); border: 1px solid var(--g); padding-left: 10px; font-size: 15px; color: var(--text); box-shadow: 0 0 14px rgba(77,255,136,0.15) inset; }
+body.console.term #hud b, body.console.term #whatCard b, body.console.term #eclCard b, body.console.term #spRover b,
+body.console.term #spBar b, body.console.term #exBar b { color: var(--g2); font-weight: 400; font-size: 17px; letter-spacing: 2px; }
+body.console.term #whatCard, body.console.term #eclCard, body.console.term #spRover, body.console.term #spTip, body.console.term #exTip {
+  background: rgba(0,10,4,0.9); border: 1px solid var(--g); border-top: 4px solid var(--g); color: var(--text); }
+body.console.term #skyTools button, body.console.term #menuBtn, body.console.term #spBar button, body.console.term #exBar button, body.console.term #spYear button {
+  --cap: var(--g); background: linear-gradient(90deg, var(--cap) 0 8px, #000 8px 11px, rgba(0,10,4,0.86) 11px); border: 1px solid var(--gd);
+  color: var(--g); font-size: 16px; font-weight: 400; letter-spacing: 2px; padding-left: 17px !important; }
+body.console.term #skyTools #vfBtn, body.console.term #redBtn { --cap: var(--warn); }
+body.console.term #skyTools button:hover, body.console.term #spBar button:hover, body.console.term #exBar button:hover { border-color: var(--g); color: var(--g2); }
+body.console.term #skyTools button.on, body.console.term #spBar button.on, body.console.term #exBar button.on,
+body.console.term #skyTools #playBtn { background: var(--g); color: #000; text-shadow: none; border-color: var(--g); }
+body.console.term #skyTools button.on .ic { color: #000; }
+body.console.term #lensBar, body.console.term #dock #modeSeg { background: rgba(0,10,4,0.88); border: 1px solid var(--gd); }
+body.console.term #lensBar button, body.console.term #dock #modeSeg button { background: transparent; color: var(--g); font-size: 16px; border-radius: 0 !important; }
+body.console.term #lensBar button:hover, body.console.term #dock #modeSeg button:hover { background: rgba(77,255,136,0.18); }
+body.console.term #lensBar button.on, body.console.term #dock #modeSeg button.on { background: var(--g); color: #000; text-shadow: none; }
+body.console.term #featMenu { background: rgba(0,10,4,0.92); border: 1px solid var(--g); }
+body.console.term #info { border-top: 1px solid var(--g); background: #010402; }
+body.console.term #info .k { color: var(--g2); font-size: 16px; letter-spacing: 2px; }
+body.console.term #timeline { border-top: 1px solid var(--g); filter: grayscale(1) sepia(1) hue-rotate(70deg) saturate(3) brightness(.95); }
+body.console.term #spBar .spNight, body.console.term #spBar .spCraftT, body.console.term #exNight { border-color: var(--gd); color: var(--g); background: rgba(0,10,4,0.86); }
+/* The screen itself: scanlines, a vignette and a slow, faint flicker over everything. It never takes clicks. */
+body.console.term::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 99999;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0 1px, transparent 1px 3px),
+              radial-gradient(130% 100% at 50% 50%, transparent 60%, rgba(0,0,0,0.55) 100%);
+  animation: termFlicker 6s infinite; }
+@keyframes termFlicker { 0%, 100% { opacity: .9; } 47% { opacity: .9; } 48% { opacity: .75; } 49% { opacity: .95; } 72% { opacity: .85; } }
+@media (prefers-reduced-motion: reduce) { body.console.term::after, body.console.term .hSub::after { animation: none; } }
+@media (max-width: 760px) {
+  body.console.term #skyTools button, body.console.term #menuBtn, body.console.term #dock #modeSeg button,
+  body.console.term #spBar button, body.console.term #exBar button { font-size: 14px; letter-spacing: 1px; }
+}
