@@ -11,9 +11,19 @@
 <link rel="icon" type="image/png" sizes="48x48" href="assets/icons/nsp-48.png?v=blue">
 <link rel="apple-touch-icon" href="assets/icons/nsp-apple-180.png?v=blue">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css?v=92ebbe97">
+<link rel="stylesheet" href="style.css?v=202ae369">
 </head>
 <body>
+<script>
+  // Orange instead of blue (Settings > Show > Colour): the class, and the orange logo wherever the page shows it.
+  window.nspLogos = function () {
+    var o = document.body.classList.contains('orange');
+    document.querySelectorAll('#splash img, #side h1 .logo').forEach(function (im) {
+      im.src = im.src.replace(/assets\/icons\/(orange_original\/)?/, o ? 'assets/icons/orange_original/' : 'assets/icons/');
+    });
+  };
+  if (localStorage.getItem('nsp.accent') === 'orange') { document.body.classList.add('orange'); document.addEventListener('DOMContentLoaded', nspLogos); }
+</script>
 <div id="splash" aria-hidden="true">
   <img src="assets/icons/nsp-512.png?v=blue" alt="">
   <div class="spT">Night Sky Planner</div>
@@ -143,6 +153,7 @@
     <section>
       <h2>Show</h2>
       <div class="row"><label>Look <select id="themeSel"><option value="plain">Plain</option><option value="console">Console (science station)</option><option value="term">Terminal (green screen)</option></select></label></div>
+      <div class="row"><label>Colour <select id="accentSel"><option value="blue">Blue</option><option value="orange">Orange</option></select></label></div>
       <div class="row hint" id="appVer"></div>
       <div class="checks">
         <label><input type="checkbox" data-show="stars"> Stars</label>
@@ -228,10 +239,10 @@
 <script src="touch.js?v=32a49b6b"></script>
 <script src="remote.js?v=d117b1d8"></script>
 <script src="lib/tz.js"></script>
-<script src="app.js?v=9ccf5e94"></script>
+<script src="app.js?v=55e1f7b4"></script>
 <script src="detail.js?v=5473d4c7"></script>
 <script src="explore.js?v=b71eafc0"></script>
-<script src="poi.js?v=21e962ae"></script>
+<script src="poi.js?v=932df351"></script>
 <script src="space.js?v=5fceef22"></script>
 <script src="eclipse.js?v=514c478f"></script>
 <script src="lp.js?v=fc11e065"></script>

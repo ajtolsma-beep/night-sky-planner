@@ -44,8 +44,8 @@ function spotsUpdate() {
     }
     for (const list of cells.values()) {
       const lat = list.reduce((s, p) => s + p.lat, 0) / list.length, lon = list.reduce((s, p) => s + p.lon, 0) / list.length;
-      const m = L.circleMarker([lat, lon], { radius: Math.min(16, 3 + 2.2 * Math.sqrt(list.length)), color: '#ffb347', weight: 1,
-        fillColor: '#ff9a2e', fillOpacity: 0.45 }).addTo(SPOTS.layer);
+      const m = L.circleMarker([lat, lon], { radius: Math.min(16, 3 + 2.2 * Math.sqrt(list.length)), color: document.body.classList.contains('orange') ? '#ffb347' : '#c9b8ff', weight: 1, cluster: true,
+        fillColor: document.body.classList.contains('orange') ? '#ff9a2e' : '#a58cf0', fillOpacity: 0.45 }).addTo(SPOTS.layer);
       m.bindTooltip(`${list.length} photo${list.length > 1 ? 's' : ''} taken here`);
       m.on('click', () => spotsPhotoPopup(m, list, lat, lon));
     }

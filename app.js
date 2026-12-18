@@ -1241,7 +1241,7 @@ function drawTimeline() {
     c.fillStyle = `rgba(150,160,180,${0.32 * k})`; c.fillRect(xi, top + 6, wi, bot - top - 11);
     c.fillStyle = `rgba(215,222,235,${0.15 + 0.75 * k})`; c.fillRect(xi, top + 7, wi, 5);
   }
-  c.strokeStyle = '#ffcf80'; c.lineWidth = 1.5; c.beginPath();
+  c.strokeStyle = ORANGE() ? '#ffcf80' : '#9cc8ff'; c.lineWidth = 1.5; c.beginPath();
   let pen = false;
   for (let i = 0; i < NS; i++) {
     const g = N.gc[i];
@@ -1325,7 +1325,7 @@ const layersCtl = L.control.layers({ Satellite: satellite, Streets: streets, Top
 map.on('baselayerchange', e => localStorage.setItem('nsp.base', e.name));
 { const b = localStorage.getItem('nsp.base'), m = { Streets: streets, Topographic: topo }; if (m[b]) { map.removeLayer(satellite); m[b].addTo(map); } }
 const marker = L.marker([S.lat, S.lon], { draggable: true }).addTo(map);
-const wedge = L.polygon([], { color: '#ffd166', weight: 1, fillOpacity: 0.18 }).addTo(map);
+const wedge = L.polygon([], { color: document.body.classList.contains('orange') ? '#ffd166' : '#7fc0ff', weight: 1, fillOpacity: 0.18 }).addTo(map);
 const moonLine = L.polyline([], { color: '#e8e6dc', weight: 2, dashArray: '6 6' }).addTo(map);
 const gcLine = L.polyline([], { color: '#ffb347', weight: 2, dashArray: '2 6' }).addTo(map);
 const sunLine = L.polyline([], { color: '#ff7b3a', weight: 2, dashArray: '6 3' }).addTo(map);
@@ -2028,7 +2028,8 @@ document.addEventListener('visibilitychange', async () => {
 const CONSOLE_ON = () => document.body.classList.contains('console');
 const TERM_ON = () => document.body.classList.contains('term');
 // Canvas accent colours for the look in use: [bracket/tag, reticle, tag text]
-const LOOK_INK = () => TERM_ON() && document.body.classList.contains('red') ? ['rgba(150,150,150,0.95)', 'rgba(130,130,130,0.85)', '#a8a8a8'] : TERM_ON() ? ['rgba(77,255,136,0.95)', 'rgba(140,255,175,0.8)', '#b6ffcc'] : ['rgba(255,169,77,0.95)', 'rgba(255,204,138,0.75)', '#ffd9a8'];
+const LOOK_INK = () => TERM_ON() && document.body.classList.contains('red') ? ['rgba(150,150,150,0.95)', 'rgba(130,130,130,0.85)', '#a8a8a8'] : TERM_ON() ? ['rgba(77,255,136,0.95)', 'rgba(140,255,175,0.8)', '#b6ffcc'] : ORANGE() ? ['rgba(255,169,77,0.95)', 'rgba(255,204,138,0.75)', '#ffd9a8'] : ['rgba(90,168,255,0.95)', 'rgba(169,209,255,0.8)', '#cfe4ff'];
+const ORANGE = () => document.body.classList.contains('orange');
 (function consoleTheme() {
   // Three looks: plain, console (the default) and terminal (green screen, which builds on the console's layout).
   const saved = localStorage.getItem('nsp.theme') || (localStorage.getItem('nsp.console') === '0' ? 'plain' : 'console');
@@ -2037,6 +2038,14 @@ const LOOK_INK = () => TERM_ON() && document.body.classList.contains('red') ? ['
     const mc = document.querySelector('meta[name=theme-color]'); if (mc) mc.content = v === 'term' ? '#010402' : '#060810';
   };
   apply(saved); $('themeSel').value = saved;
+  // Accent colour for Plain and Console: blue (the default) or the original orange.
+  $('accentSel').value = ORANGE() ? 'orange' : 'blue';
+  $('accentSel').addEventListener('change', () => {
+    document.body.classList.toggle('orange', $('accentSel').value === 'orange'); localStorage.setItem('nsp.accent', $('accentSel').value);
+    wedge.setStyle({ color: ORANGE() ? '#ffd166' : '#7fc0ff' }); window.nspLogos && nspLogos();
+    SPOTS.layer.eachLayer(l => l.options.cluster && l.setStyle({ color: ORANGE() ? '#ffb347' : '#c9b8ff', fillColor: ORANGE() ? '#ff9a2e' : '#a58cf0' }));
+    requestRender(false); drawTimeline(); if (typeof SP !== 'undefined' && SP.on) spDraw(true);
+  });
   $('themeSel').addEventListener('change', () => {
     const v = $('themeSel').value; apply(v); localStorage.setItem('nsp.theme', v);
     requestRender(false); drawTimeline(); if (typeof SP !== 'undefined' && SP.on) spDraw(true);

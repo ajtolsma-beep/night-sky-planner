@@ -709,3 +709,24 @@ body.console.term.red::after { content: ""; position: fixed; inset: 0; pointer-e
   body.console.term.red #skyTools button, body.console.term.red #menuBtn, body.console.term.red #dock #modeSeg button,
   body.console.term.red #spBar button, body.console.term.red #exBar button { font-size: 14px; letter-spacing: 1px; }
 }
+
+/* ---------------------------------------------------------------- Blue accent (the default since v50)
+   Plain and Console in blue instead of orange; Settings > Show > Colour > Orange (body.orange) brings the orange back.
+   The Terminal look has its own green and red, and is left alone. */
+body:not(.orange) #splash img { filter: drop-shadow(0 0 4vmin rgba(90,168,255,.22)); }
+body:not(.orange) #splash .spT { color: #6fb4ff; }
+body:not(.orange) #splash .spBar i { background: #5aa8ff; }
+body:not(.orange) #status { color: #9cc8ff; }
+body:not(.orange) #tlBubble { border-color: #9cc8ff; }
+body:not(.orange) #skyTools #playBtn.on, body:not(.orange) #playTime.on, body:not(.orange) #exPlay.on { animation: nspPop .32s ease-out, nspGlowB 1.6s ease-out .32s infinite; }
+@keyframes nspGlowB { 0%, 100% { box-shadow: 0 0 0 0 rgba(90,168,255,.55); } 50% { box-shadow: 0 0 0 7px rgba(90,168,255,0); } }
+body.console:not(.orange):not(.term) {
+  --amber: #5aa8ff; --amber2: #a9d1ff; --rust: #5fd0e0; --glassLine: rgba(90,168,255,0.28); }
+body.console:not(.orange):not(.term) #side { background-image: repeating-linear-gradient(0deg, rgba(255,255,255,0.018) 0 1px, transparent 1px 3px), radial-gradient(120% 60% at 0% 0%, rgba(90,168,255,0.08), transparent 60%); }
+body.console:not(.orange):not(.term) #side header { background: linear-gradient(90deg, rgba(90,168,255,0.16), transparent 75%); }
+body.console:not(.orange):not(.term) input:focus, body.console:not(.orange):not(.term) select:focus { box-shadow: 0 0 0 3px rgba(90,168,255,0.2); }
+body.console:not(.orange):not(.term) input[type=range]::-webkit-slider-thumb { box-shadow: 0 0 0 2px #07080f, 0 0 10px rgba(90,168,255,0.6); }
+body.console:not(.orange):not(.term) #skyTools #playBtn, body.console:not(.orange):not(.term) #skyTools button.on,
+body.console:not(.orange):not(.term) #spBar button.on, body.console:not(.orange):not(.term) #exBar button.on,
+body.console:not(.orange):not(.term) #lensBar button.on, body.console:not(.orange):not(.term) #dock #modeSeg button.on { color: #00122a; }
+body.console:not(.orange):not(.term) #skyTools button.on .ic { color: #00122a; }
