@@ -143,6 +143,7 @@
     <section>
       <h2>Show</h2>
       <div class="row"><label>Look <select id="themeSel"><option value="plain">Plain</option><option value="console">Console (science station)</option><option value="term">Terminal (green screen)</option></select></label></div>
+      <div class="row hint" id="appVer"></div>
       <div class="checks">
         <label><input type="checkbox" data-show="stars"> Stars</label>
         <label><input type="checkbox" data-show="lines"> Constellations</label>
@@ -237,8 +238,18 @@
 <script src="solve.js?v=f61030c6"></script>
 <script>
   phoneLayout(); PHONE.addEventListener('change', phoneLayout);
-  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost'))
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) {
+    // Updates: look for a new version on start and whenever the app comes back to the front, and reload once it
+    // has taken over, so a phone that keeps the app open in the background still picks up changes.
+    const hadSW = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+    }).catch(() => {});
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSW && !reloaded) { reloaded = true; location.reload(); } });
+    // The version in use, under Settings > Show.
+    if (window.caches) caches.keys().then(ks => { const k = ks.find(x => x.startsWith('nsp-shell-v')), el = document.getElementById('appVer'); if (k && el) el.textContent = 'Version ' + k.slice(11); });
+  }
 </script>
 </body>
 </html>
