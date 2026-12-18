@@ -956,7 +956,7 @@ function drawFrame(c, V) {
       c.moveTo(px - sx * L, py); c.lineTo(px, py); c.lineTo(px, py - sy * L);
     }
     c.stroke();
-    c.strokeStyle = TERM_ON() ? 'rgba(77,255,136,0.45)' : 'rgba(180,162,240,0.55)'; c.lineWidth = 1; c.beginPath();
+    c.strokeStyle = TERM_ON() ? (document.body.classList.contains('red') ? 'rgba(120,120,120,0.6)' : 'rgba(77,255,136,0.45)') : 'rgba(180,162,240,0.55)'; c.lineWidth = 1; c.beginPath();
     for (let i = 1; i < 10; i++) {
       const tx = x0 + V.fw * i / 10, ty = y0 + V.fh * i / 10, t = i === 5 ? 9 : 4;
       c.moveTo(tx, y0); c.lineTo(tx, y0 + t); c.moveTo(tx, -y0); c.lineTo(tx, -y0 - t);
@@ -1496,7 +1496,7 @@ $('bortle').addEventListener('input', () => { S.bortle = +$('bortle').value; S.l
 $('look').addEventListener('change', () => { S.look = $('look').value; save(); requestRender(); });
 $('searchBtn').onclick = searchPlace;
 $('search').addEventListener('keydown', e => { if (e.key === 'Enter') searchPlace(); });
-$('redBtn').onclick = () => document.body.classList.toggle('red');
+$('redBtn').onclick = () => { document.body.classList.toggle('red'); requestRender(false); drawTimeline(); if (typeof SP !== 'undefined' && SP.on) spDraw(true); };
 
 // Drag to pan, wheel to zoom the lens.
 const wrap = $('skyWrap');
@@ -2028,7 +2028,7 @@ document.addEventListener('visibilitychange', async () => {
 const CONSOLE_ON = () => document.body.classList.contains('console');
 const TERM_ON = () => document.body.classList.contains('term');
 // Canvas accent colours for the look in use: [bracket/tag, reticle, tag text]
-const LOOK_INK = () => TERM_ON() ? ['rgba(77,255,136,0.95)', 'rgba(140,255,175,0.8)', '#b6ffcc'] : ['rgba(255,169,77,0.95)', 'rgba(255,204,138,0.75)', '#ffd9a8'];
+const LOOK_INK = () => TERM_ON() && document.body.classList.contains('red') ? ['rgba(150,150,150,0.95)', 'rgba(130,130,130,0.85)', '#a8a8a8'] : TERM_ON() ? ['rgba(77,255,136,0.95)', 'rgba(140,255,175,0.8)', '#b6ffcc'] : ['rgba(255,169,77,0.95)', 'rgba(255,204,138,0.75)', '#ffd9a8'];
 (function consoleTheme() {
   // Three looks: plain, console (the default) and terminal (green screen, which builds on the console's layout).
   const saved = localStorage.getItem('nsp.theme') || (localStorage.getItem('nsp.console') === '0' ? 'plain' : 'console');
