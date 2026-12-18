@@ -1662,7 +1662,7 @@ function lensBarMark() {
 (() => {
   const bar = document.createElement('div'); bar.id = 'lensBar';
   bar.innerHTML = LENS_PRESETS.map(f => `<button data-f="${f}">${f}</button>`).join('');
-  wrap.appendChild(bar);
+  $('dock').insertBefore(bar, $('dock').firstChild);       // the lenses sit in the dock, with Play beside them
   for (const ev of ['pointerdown', 'mousedown', 'wheel', 'dblclick']) bar.addEventListener(ev, e => e.stopPropagation());
   bar.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -1673,6 +1673,11 @@ function lensBarMark() {
   lensBarMark();
 })();
 $('sysBtn').addEventListener('click', () => enterSpace('system'));
+// Features: a pull-up holding the tools; picking one folds it away, as does a tap anywhere else.
+function featOpen(on) { $('featWrap').classList.toggle('open', on); $('featBtn').classList.toggle('on', on); }
+$('featBtn').addEventListener('click', () => featOpen(!$('featWrap').classList.contains('open')));
+$('featMenu').addEventListener('click', e => { if (e.target.closest('button')) featOpen(false); });
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#featWrap')) featOpen(false); }, true);
 $('whatBtn').addEventListener('click', () => { WHAT_MODE = !WHAT_MODE; $('whatBtn').classList.toggle('on', WHAT_MODE); if (!WHAT_MODE) $('whatCard').style.display = 'none'; });
 $('whatCard').addEventListener('click', e => {
   if (e.target.classList.contains('wclose')) { $('whatCard').style.display = 'none'; return; }
