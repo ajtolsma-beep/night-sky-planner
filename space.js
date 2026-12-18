@@ -88,7 +88,68 @@ function spPos(name, t) {
   if (name === 'Sun') return [0, 0, 0];
   if (spIsCraft(name)) return spCraftPos(name, t);
   if (name === 'Moon') { const e = A.HelioVector('Earth', t), m = A.GeoMoon(t); return [(e.x + m.x) * AU_KM, (e.y + m.y) * AU_KM, (e.z + m.z) * AU_KM]; }
+  if (SP_MOONOF[name]) { const r = spMoonRel(name, t); return r && spAdd(spPos(SP_MOONOF[name].pl, t), r); }
   const h = A.HelioVector(name, t); return [h.x * AU_KM, h.y * AU_KM, h.z * AU_KM];
+}
+// Other planets' moons, once seen: which planet, and whether it's one of the small ones (mean elements).
+const SP_MOONOF = {};
+function spMoonReg(name, pl, R, small) {
+  if (SP_MOONOF[name]) return;
+  SP_MOONOF[name] = { pl, small };
+  if (!SP_BODIES[name]) SP_BODIES[name] = { R: Math.max(R || 2, 0.5), col: '#bdb5a8', moonOf: pl };
+}
+// A surface for a moon we have no map of: its own colours, mottled, with craters (seeded by its name, made once).
+const SP_MOON_LOOK = {   // [base rgb, second rgb, craters 0-1, streaks]
+  Io: [[222, 196, 110], [170, 110, 50], 0, 0], Europa: [[214, 200, 178], [150, 105, 75], 0.1, 1], Ganymede: [[150, 138, 122], [205, 195, 180], 0.6, 0],
+  Callisto: [[95, 85, 72], [165, 155, 140], 1, 0], Titan: [[205, 150, 70], [170, 120, 55], 0, 0], Enceladus: [[238, 240, 242], [200, 210, 220], 0.3, 1],
+  Mimas: [[180, 178, 172], [130, 128, 122], 1, 0], Tethys: [[215, 212, 205], [170, 168, 160], 0.8, 0], Dione: [[200, 198, 192], [150, 148, 142], 0.8, 1],
+  Rhea: [[195, 190, 182], [145, 140, 132], 1, 0], Iapetus: [[60, 45, 35], [225, 220, 210], 0.6, 0], Hyperion: [[175, 160, 135], [110, 95, 75], 1, 0],
+  Triton: [[215, 190, 180], [170, 140, 130], 0.2, 0], Charon: [[160, 155, 150], [110, 90, 80], 0.6, 0], Phobos: [[105, 95, 85], [70, 62, 55], 1, 0],
+  Deimos: [[130, 118, 102], [95, 85, 75], 0.8, 0], Miranda: [[175, 175, 172], [120, 120, 118], 0.6, 1], Ariel: [[180, 178, 175], [130, 128, 125], 0.7, 0],
+  Umbriel: [[95, 95, 92], [70, 70, 68], 0.9, 0], Titania: [[160, 150, 142], [115, 108, 100], 0.8, 0], Oberon: [[150, 135, 125], [100, 90, 82], 0.9, 0],
+};
+function spMoonTex(name) {
+  if (SP.tex[name]) return SP.tex[name];
+  const W = 512, H = 256, d = new Uint8ClampedArray(W * H * 4);
+  let seed = 0; for (const ch of name) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const look = SP_MOON_LOOK[name] || [[170, 162, 150], [115, 108, 98], 0.8, 0];
+  // Value noise on a 3D sphere (no seam at the date line), a few octaves.
+  const G = 32, grid = Float32Array.from({ length: G * G * G }, rnd);
+  const vn = (x, y, z) => { const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), fx = x - xi, fy = y - yi, fz = z - zi;
+    const sm = t => t * t * (3 - 2 * t), u = sm(fx), v = sm(fy), w = sm(fz), at = (a, b, c) => grid[((a & 31) * G + (b & 31)) * G + (c & 31)];
+    const l = (a, b, t) => a + (b - a) * t;
+    return l(l(l(at(xi, yi, zi), at(xi + 1, yi, zi), u), l(at(xi, yi + 1, zi), at(xi + 1, yi + 1, zi), u), v),
+             l(l(at(xi, yi, zi + 1), at(xi + 1, yi, zi + 1), u), l(at(xi, yi + 1, zi + 1), at(xi + 1, yi + 1, zi + 1), u), v), w); };
+  const craters = Array.from({ length: Math.round(look[2] * 160) }, () => {
+    const z = rnd() * 2 - 1, a = rnd() * 6.2832, r = Math.sqrt(1 - z * z);
+    return [r * Math.cos(a), r * Math.sin(a), z, 0.015 + Math.pow(rnd(), 3) * 0.12];
+  });
+  const streaks = look[3] ? Array.from({ length: 14 }, () => { const z = rnd() * 2 - 1, a = rnd() * 6.2832, r = Math.sqrt(1 - z * z); return norm([r * Math.cos(a), r * Math.sin(a), z]); }) : [];
+  for (let j = 0; j < H; j++) {
+    const lat = (0.5 - (j + 0.5) / H) * Math.PI;
+    for (let i = 0; i < W; i++) {
+      const lon = ((i + 0.5) / W - 0.5) * 2 * Math.PI, x = Math.cos(lat) * Math.cos(lon), y = Math.cos(lat) * Math.sin(lon), z = Math.sin(lat);
+      let n = 0, amp = 0.5, fr = 2.2;
+      for (let o = 0; o < 5; o++) { n += amp * vn(x * fr + 9, y * fr + 9, z * fr + 9); amp *= 0.5; fr *= 2.1; }
+      let k = clamp((n - 0.3) * 1.6, 0, 1), sh = 1;
+      for (const [cx, cy, cz, cr] of craters) {
+        const dd = Math.acos(clamp(x * cx + y * cy + z * cz, -1, 1)) / cr;
+        if (dd < 1.25) sh *= dd < 0.85 ? 0.86 + 0.1 * dd : dd < 1 ? 1.12 : 1 - (1.25 - dd) * 0.1;
+      }
+      for (const p of streaks) { const q = Math.abs(x * p[0] + y * p[1] + z * p[2]); if (q < 0.012) k = Math.min(1, k + 0.6 * (1 - q / 0.012)); }
+      const o = (j * W + i) * 4;
+      for (let c = 0; c < 3; c++) d[o + c] = (look[0][c] * (1 - k) + look[1][c] * k) * sh;
+      d[o + 3] = 255;
+    }
+  }
+  return (SP.tex[name] = { data: d, w: W, h: H });
+}
+function spMoonRel(name, t) {     // km from its planet, EQJ
+  const m = SP_MOONOF[name];
+  if (!m.small) { const mo = spPlanetMoons(m.pl, t).find(x => x.name === name); return mo ? mo.rel : null; }
+  const r = SP_ALLM && SP_ALLM.find(x => x[0] === m.pl && x[1] === name); if (!r) return null;
+  const S = spElemState(r, t.tt); return spElemPos(S, S.M);
 }
 // A spacecraft at a time (km, heliocentric EQJ), between Horizons' samples; null outside the span it covers.
 function spCraftPos(name, t) {
@@ -125,6 +186,12 @@ function spFillGo() {
 }
 // A body's frame: pole, prime meridian (X) and 90 degrees east of it (Y), in EQJ.
 function spFrame(name, t) {
+  if (SP_MOONOF[name]) {            // a planet's moon: locked to its planet (its prime meridian faces it), spun on the planet's pole
+    let pole; try { const a = A.RotationAxis(SP_MOONOF[name].pl, t); pole = [a.north.x, a.north.y, a.north.z]; } catch (e) { pole = SP_PZ; }
+    const toPl = norm(spSub(spPos(SP_MOONOF[name].pl, t), spPos(name, t)));
+    const X = norm(spSub(toPl, pole.map(v => v * spDot(toPl, pole))));
+    return { pole, X, Y: cross(pole, X) };
+  }
   const ax = A.RotationAxis(name, t), pole = [ax.north.x, ax.north.y, ax.north.z];
   const a0 = Math.atan2(pole[1], pole[0]), W = ax.spin * D2R, node = [-Math.sin(a0), Math.cos(a0), 0], pxn = cross(pole, node);
   const X = [0, 1, 2].map(i => Math.cos(W) * node[i] + Math.sin(W) * pxn[i]);
@@ -573,12 +640,17 @@ function spFlyTo(name) {
   let lon0 = SP.lon; while (lon1 - lon0 > Math.PI) lon0 += 2 * Math.PI; while (lon0 - lon1 > Math.PI) lon0 -= 2 * Math.PI;
   const d1 = name === 'Sun' ? 2.6 * AU_KM : spFlyD(name);
   SP.anim = { t0: performance.now(), dur: 2200, fly: name, T0, d0: SP.d, d1, lon0, lat0: SP.lat, lon1, lat1, hop: spLen(spSub(P1, T0)), T: T0 };
-  document.getElementById('spGo').value = name;
+  const go = document.getElementById('spGo');
+  if (SP_MOONOF[name] && ![...go.options].some(o => o.value === name)) {
+    let gr = go.querySelector('optgroup[label="Moons"]'); if (!gr) { gr = document.createElement('optgroup'); gr.label = 'Moons'; go.appendChild(gr); }
+    const o = document.createElement('option'); o.value = name; o.textContent = `${name} (${SP_MOONOF[name].pl})`; gr.appendChild(o);
+  }
+  go.value = name;
 }
 // Toward the sunlit side of a body's equator plane (so Saturn's rings arrive lit, not edge-dark).
 function spLitPole(name, sun) {
   if (spIsCraft(name)) return SP_PZ;
-  const ax = A.RotationAxis(name, SP.t), p = [ax.north.x, ax.north.y, ax.north.z];
+  const p = spFrame(name, SP.t).pole;
   return spDot(p, sun) >= 0 ? p : p.map(v => -v);
 }
 // The planner's own clock (its UTC offset), not this computer's.
@@ -724,7 +796,7 @@ function spGlobe(c, cam, name, P, R, w, h, full) {
   const { C, f, fwd, Rv, Uv, cx, cy } = cam, Q = spSub(P, C), q2 = spDot(Q, Q), dist = Math.sqrt(q2);
   if (dist <= R * 1.0001) return;
   const z = spDot(Q, fwd); if (z <= 0 && q2 > R * R * 4) return;
-  const tex = SP.tex[name] || (PTEX[name]), night = name === 'Earth' ? SP.tex.EarthNight : null;
+  const tex = SP.tex[name] || PTEX[name] || (SP_MOONOF[name] ? spMoonTex(name) : null), night = name === 'Earth' ? SP.tex.EarthNight : null;
   const Fr = spFrame(name, SP.t), sun = norm(spSub([0, 0, 0], P));
   // Screen box around the disc (the whole screen when we're close).
   const ang = Math.asin(R / dist), rp = f * Math.tan(ang) * 1.15, sx = cx + spDot(Q, Rv) / z * f, sy = cy - spDot(Q, Uv) / z * f;
@@ -877,6 +949,8 @@ function spDraw(full) {
   if (ma > 0 && SP.d > 2e4) line(spMoonOrbit(), PE, `rgba(200,200,210,${0.35 * ma})`);
   // Other planets' moons appear once you're close enough for their orbits to open up on screen.
   const moonItems = [];
+  // Close to one of these moons: only its own orbit, and only the named moons' labels, so the view stays clear.
+  const atMoon = SP_MOONOF[SP.focus] && SP.d < SP_BODIES[SP.focus].R * 300 ? SP.focus : null;
   for (const pl of SP_PMOONS) {
     const PP = spPos(pl, SP.t), dpl = spLen(spSub(PP, C)); if (dpl > 4e8) continue;
     const mos = spPlanetMoons(pl, SP.t); if (!mos.length) continue;
@@ -884,17 +958,19 @@ function spDraw(full) {
     for (const mo of mos) {
       const a = spLen(mo.rel), px = f * a / dpl, fade = clamp((px - 10) / 30, 0, 1);
       if (fade <= 0) continue;
-      if (paths[mo.name]) line(paths[mo.name], PP, `rgba(140,170,220,${0.4 * fade})`);
+      if (paths[mo.name] && (!atMoon || atMoon === mo.name)) line(paths[mo.name], PP, `rgba(140,170,220,${0.4 * fade})`);
       const Pm = spAdd(PP, mo.rel);
+      spMoonReg(mo.name, pl, mo.R, false);
       moonItems.push({ n: mo.name, P: Pm, dist: spLen(spSub(Pm, C)), moon: { R: mo.R, pl, fade } });
     }
     // The small and far-out ones, fainter, each fading in once its own orbit opens up.
     for (const mo of spSmallMoons(pl, SP.t)) {
       const px = f * mo.a / dpl, fade = clamp((px - 25) / 60, 0, 1);
       if (fade <= 0) continue;
-      line(mo.path(), PP, mo.retro ? `rgba(200,160,140,${0.16 * fade})` : `rgba(140,170,220,${0.2 * fade})`);
+      if (!atMoon || atMoon === mo.name) line(mo.path(), PP, mo.retro ? `rgba(200,160,140,${0.16 * fade})` : `rgba(140,170,220,${0.2 * fade})`);
       const Pm = spAdd(PP, mo.rel);
-      moonItems.push({ n: mo.name, P: Pm, dist: spLen(spSub(Pm, C)), moon: { R: mo.R || 2, pl, fade, small: true, est: mo.est, retro: mo.retro, label: px > 160 && (mo.R >= 15 || px > 500) } });
+      spMoonReg(mo.name, pl, mo.R, true);
+      moonItems.push({ n: mo.name, P: Pm, dist: spLen(spSub(Pm, C)), moon: { R: mo.R || 2, pl, fade, small: true, est: mo.est, retro: mo.retro, label: !atMoon && px > 160 && (mo.R >= 15 || px > 500) } });
     }
   }
 
@@ -906,17 +982,21 @@ function spDraw(full) {
   for (const it of items) {
     const { n, P, dist } = it, s = proj(P), B = SP_BODIES[n];
     if (it.moon) {                                      // a planet's moon: a small lit sphere with its name
-      if (!s) continue;
-      const M = it.moon, rp = Math.max(M.small ? 1.4 : 2, f * Math.tan(Math.asin(Math.min(1, M.R / dist)))), sd = norm(spSub([0, 0, 0], P));
+      const M = it.moon, rTrue = f * Math.tan(Math.asin(Math.min(1, M.R / dist)));
+      if (!s || rTrue >= 14) {                          // close: a lit globe, in true perspective
+        spGlobe(c, cam, n, P, M.R, w, h, full);
+        if (!s) continue;
+      }
+      const rp = Math.max(M.small ? 1.4 : 2, rTrue), sd = norm(spSub([0, 0, 0], P));
       const sx = spDot(sd, Rv), sy = -spDot(sd, Uv), sl = Math.hypot(sx, sy) || 1, lit = 0.5 + 0.5 * clamp(-spDot(sd, fwd), -1, 1);
       // In the planet's shadow? (behind it from the Sun, within its radius of the shadow line)
       const PP = spPos(M.pl, SP.t), rel = spSub(P, PP), ts = spDot(rel, sd), dark = ts < 0 && spLen(spSub(rel, sd.map(v => v * ts))) < SP_BODIES[M.pl].R;
       const g = c.createRadialGradient(s[0] + sx / sl * rp * 0.45, s[1] + sy / sl * rp * 0.45, rp * 0.1, s[0], s[1], rp * 1.05);
       g.addColorStop(0, dark ? '#2a2622' : '#f2ece0'); g.addColorStop(0.7, dark ? '#1a1816' : '#a49c90'); g.addColorStop(1, dark ? '#0d0c0b' : '#3a3632');
-      c.globalAlpha = M.fade; c.fillStyle = g; c.beginPath(); c.arc(s[0], s[1], rp, 0, 6.2832); c.fill(); c.globalAlpha = 1;
+      if (rTrue < 14) { c.globalAlpha = M.fade; c.fillStyle = g; c.beginPath(); c.arc(s[0], s[1], rp, 0, 6.2832); c.fill(); c.globalAlpha = 1; }
       if (rp >= 2.5) discs.push([s[0], s[1], rp, s[2]]);
       const km = Math.round(spLen(rel)).toLocaleString();
-      SP.hits.push({ name: n, nofly: true, P, pl: M.pl, x: s[0], y: s[1], r: Math.max(rp, 6), z: s[2], lz: s[2], html: `<b>${n}</b><br>Moon of ${M.pl} · ${M.est ? 'a few km across' : Math.round(M.R * 2).toLocaleString() + ' km across'}<br>${km} km from ${M.pl}${M.retro ? '<br>orbits backwards (a captured moon)' : ''}${dark ? `<br>in ${M.pl}'s shadow now` : ''}` });
+      SP.hits.push({ name: n, P, pl: M.pl, x: s[0], y: s[1], r: Math.max(rp, 6), z: s[2], lz: s[2], html: `<b>${n}</b><br>Moon of ${M.pl} · ${M.est ? 'a few km across' : Math.round(M.R * 2).toLocaleString() + ' km across'}<br>${km} km from ${M.pl}${M.retro ? '<br>orbits backwards (a captured moon)' : ''}${dark ? `<br>in ${M.pl}'s shadow now` : ''}${n === SP.focus ? '' : `<br><i>${IS_TOUCH ? 'tap' : 'click'} to fly there and orbit it</i>`}` });
       if (M.fade > 0.3 && (!M.small || M.label)) labels.push([s[0] + rp + 4, s[1] - 3, n, `rgba(225,230,240,${0.85 * M.fade})`, s[0], s[1], s[2]]);
       continue;
     }
