@@ -1693,7 +1693,7 @@ wrap.addEventListener('wheel', e => {
   // Zoom in proportion to the wheel: a mouse notch is about 8%, a trackpad glides; Shift for fine steps.
   const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
   // Already at the widest lens and still scrolling out: leave the ground for the space view.
-  if (dy > 0 && S.focal <= 4.001 && typeof enterSpace === 'function') {
+  if (dy > 0 && S.focal <= 4.001 && typeof enterSpace === 'function' && EXPLORE()) {   // Explore only: Photo stops at the widest lens
     const now = performance.now(); if (now - SPACE_PULL.t > 700) SPACE_PULL.v = 0;
     SPACE_PULL.t = now; SPACE_PULL.v += dy; setStatus('Keep scrolling out to leave the ground');
     if (SPACE_PULL.v > 260) { SPACE_PULL.v = 0; setStatus(''); enterSpace(); }

@@ -493,4 +493,4 @@ button:active { transform: scale(.93) !important; filter: brightness(1.25); tran
 #mapSec .hint { padding: 7px 2px 0; }
 
 /* Explore mode: the photography tools step aside (the frame itself is skipped in the drawing). */
-body.explore .photoOnly, body.explore #lensBar { display: none !important; }
+body.explore .photoOnly, body.explore #lensBar, body:not(.explore) .exploreOnly { display: none !important; }
