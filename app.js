@@ -1594,6 +1594,7 @@ function goToAt(x, y) {
   const at = altaz2enu(s.alt, s.az);
   for (const [nm, enu, rDeg] of [['Moon', env.moonEnu, env.moonRadius], ['Sun', env.sunEnu, 0.267]]) {
     if (enu && Math.acos(clamp(dot3(at, enu), -1, 1)) * R2D < Math.max(rDeg * 1.1, 10 / s.fpx * R2D)) {
+      if (nm === 'Moon' && EXPLORE()) { enterSpace('Moon'); return; }      // Explore: the Moon opens in the Solar system
       frameTarget({ name: nm, body: nm, enu, size: rDeg * 2 * 60 * 1.3, minDeg: 0.01, maxF: 3000 }, true); return;
     }
   }

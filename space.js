@@ -537,6 +537,7 @@ function enterSpace(at) {
   else if (at && SP_BODIES[at] && at !== 'Earth') {          // coming out of a planet's moons view: start at that planet
     SP.focus = at; const P = spPos(at, SP.t);
     [SP.lon, SP.lat] = spAngles(spAdd(spAdd(norm(spSub([0, 0, 0], P)), [0, 0, 0]), spLitPole(at, norm(spSub([0, 0, 0], P))), 0.35));
+    if (at === 'Moon') [SP.lon, SP.lat] = spAngles(spSub(spPos('Earth', SP.t), P));   // the face we see from Earth
     SP.d = spFlyD(at); SP.anim = null;
   }
   document.getElementById('spWrap').style.display = 'block';
