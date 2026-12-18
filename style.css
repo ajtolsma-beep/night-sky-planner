@@ -546,3 +546,11 @@ body.phone #eclCard, body.phone #whatCard, body.phone #solveCard { bottom: 132px
 body.phone.explore #eclCard, body.phone.explore #whatCard, body.phone.explore #solveCard { bottom: 132px; }
 #dock #lensBar { overflow-x: auto; overflow-y: hidden; }
 body.phone #dock #lensBar { overflow: hidden; }
+/* v40: the readout's cap drawn the same way as the buttons' caps (rounded outer edge, straight inner edge, dark gap). */
+body.console #hud { border-left: 0; padding-left: 22px; border-radius: 22px 8px 8px 22px;
+  background: linear-gradient(90deg, var(--amber) 0 11px, #07080f 11px 14px, var(--glass) 14px); }
+/* Explore on phones: no lenses, so Play joins Photo/Explore and Features on one row. */
+body.phone.explore #dock::before { display: none; }
+body.phone.explore #dock #playBtn { order: 5; margin-left: 0; }
+body.phone #dock #modeSeg button { padding: 0 11px !important; }
+body.console #skyTools #featBtn { --cap: var(--amber); }
