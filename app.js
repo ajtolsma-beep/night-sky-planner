@@ -39,13 +39,14 @@ const S = {
   sensor: 'ff', focal: 24, portrait: false, rot: 0,   // rot: frame rotation, degrees clockwise
   aperture: 2.8, pitch: 5.9,
   az: 180, alt: 15, bortle: 3, look: 'photo', night: 0.08,   // night: planets' dark-side brightness (0-1)
+  mode: 'photo',                                   // 'photo': the camera's frame and exposure; 'explore': just the sky
   show: { stars: true, lines: true, mw: true, planets: true, labels: true, grid: true, terrain: true, buildings: true, dso: true, spots: true },
   horizon: null,                                   // Float32Array(720): terrain altitude (deg) every 0.5° of azimuth
 };
 (function loadSaved() {
   try {
     const s = JSON.parse(localStorage.getItem('nightsky.state') || '{}');
-    for (const k of ['lat', 'lon', 'eye', 'tz', 'zone', 'tzAuto', 'sensor', 'focal', 'portrait', 'rot', 'aperture', 'pitch', 'az', 'alt', 'bortle', 'look', 'night']) if (k in s) S[k] = s[k];
+    for (const k of ['lat', 'lon', 'eye', 'tz', 'zone', 'tzAuto', 'sensor', 'focal', 'portrait', 'rot', 'aperture', 'pitch', 'az', 'alt', 'bortle', 'look', 'night', 'mode']) if (k in s) S[k] = s[k];
     if (s.show) Object.assign(S.show, s.show);
     if (!SENSORS[S.sensor]) S.sensor = 'ff';
   } catch (e) { /* ignore */ }
@@ -64,8 +65,8 @@ const S = {
 applyZone();   // the spot's zone and its offset for the chosen night (runs again whenever the spot or the night changes)
 if (!S.shotFromAddress) setMoment(new Date());   // opening the app: right now (a shared link keeps its own moment)
 function save() {
-  const { lat, lon, eye, tz, zone, tzAuto, sensor, focal, portrait, rot, aperture, pitch, az, alt, bortle, look, show, night } = S;
-  localStorage.setItem('nightsky.state', JSON.stringify({ lat, lon, eye, tz, zone, tzAuto, sensor, focal, portrait, rot, aperture, pitch, az, alt, bortle, look, show, night }));
+  const { lat, lon, eye, tz, zone, tzAuto, sensor, focal, portrait, rot, aperture, pitch, az, alt, bortle, look, show, night, mode } = S;
+  localStorage.setItem('nightsky.state', JSON.stringify({ lat, lon, eye, tz, zone, tzAuto, sensor, focal, portrait, rot, aperture, pitch, az, alt, bortle, look, show, night, mode }));
 }
 
 // ---------------------------------------------------------------- time
@@ -932,7 +933,9 @@ function drawCompass(c, P) {
     }
   }
 }
+const EXPLORE = () => S.mode === 'explore';
 function drawFrame(c, V) {
+  if (EXPLORE()) { drawTargetTag(c, W / 2, 26); return; }   // Explore: no frame, just the sky (and what it's following)
   const Q = V.corners;
   c.fillStyle = 'rgba(0,0,0,0.5)'; c.beginPath();
   c.rect(0, 0, W, H); c.moveTo(...Q[0]); for (const q of Q.slice(1)) c.lineTo(...q); c.closePath(); c.fill('evenodd');
@@ -977,10 +980,16 @@ function drawFrame(c, V) {
     c.textAlign = 'left'; c.textBaseline = 'alphabetic';
   }
   // The target's name, centred on top of the frame (tap it to stop following).
+  {
+    const r = V.rot * D2R, mx = (V.corners[0][0] + V.corners[1][0]) / 2, my = (V.corners[0][1] + V.corners[1][1]) / 2;
+    drawTargetTag(c, mx + Math.sin(r) * 18, my - Math.cos(r) * 18);
+  }
+  // The frame's field of view, on the frame itself.
+  drawFrameInfo(c, V);
+}
+function drawTargetTag(c, hx, hy) {
   TARGET_HIT = null;
   if (TARGET && !VF.on) {
-    const r = V.rot * D2R, mx = (V.corners[0][0] + V.corners[1][0]) / 2, my = (V.corners[0][1] + V.corners[1][1]) / 2;
-    const hx = mx + Math.sin(r) * 18, hy = my - Math.cos(r) * 18;
     const t = `◎ ${TARGET.name}${TARGET.below ? ' · below horizon' : ''}`;
     c.font = '600 12px Segoe UI'; const tw = c.measureText(t).width;
     c.fillStyle = 'rgba(12,17,30,0.8)'; c.strokeStyle = 'rgba(255,169,77,0.8)'; c.lineWidth = 1;
@@ -989,7 +998,8 @@ function drawFrame(c, V) {
     c.textAlign = 'left'; c.textBaseline = 'alphabetic';
     TARGET_HIT = [hx, hy, tw / 2 + 9];
   }
-  // The frame's field of view, on the frame itself.
+}
+function drawFrameInfo(c, V) {   // the frame's field of view on the frame, and the centre mark
   c.font = '12px Segoe UI'; c.textAlign = 'right'; c.textBaseline = 'bottom';
   c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,0.6)'; c.fillStyle = 'rgba(235,240,250,0.85)';
   const ft = `${fmtAng(V.hfov)} × ${fmtAng(V.vfov)}`;
@@ -1078,10 +1088,12 @@ function updateHud(env, V) {
   // Tap the box to fold it to one line (date, lens, exposure) or open it again.
   $('hud').innerHTML =
     `<div class="hLine"><span><b>${localStr(env.date, true)}</b> <span class="hTz">(${tzLabel()})</span>` +
+    (EXPLORE() ? `</span><span class="hFold"></span></div><div class="hMore">` +
+      `Aim az ${S.az.toFixed(1)}° · tilt ${S.alt.toFixed(1)}° · screen shows ${fmtAng(2 * Math.atan(W / 2 / V.fpx) * R2D)} × ${fmtAng(2 * Math.atan(H / 2 / V.fpx) * R2D)}</div>` :
     `<span class="hMini"> · ${S.focal} mm · NPF ${fmtSec(npf)}</span></span><span class="hFold"></span></div><div class="hMore">` +
     `${S.focal} mm · f/${S.aperture}${S.rot ? ` · frame turned ${(+S.rot).toFixed(1)}°` : ''} · FOV ${fmtAng(V.hfov)} × ${fmtAng(V.vfov)} (diag ${fmtAng(V.dfov)})<br>` +
     `Aim az ${S.az.toFixed(1)}° · tilt ${S.alt.toFixed(1)}° · screen shows ${fmtAng(2 * Math.atan(W / 2 / V.fpx) * R2D)} × ${fmtAng(2 * Math.atan(H / 2 / V.fpx) * R2D)}<br>` +
-    `Max exposure for pinpoint stars: NPF ${fmtSec(npf)} · 500 rule ${fmtSec(r500)}</div>`;
+    `Max exposure for pinpoint stars: NPF ${fmtSec(npf)} · 500 rule ${fmtSec(r500)}</div>`);
   $('timeReadout').textContent = `${localStr(env.date, true)} (${tzLabel()})`;
 }
 function updateInfoNow(env) {
@@ -1493,7 +1505,7 @@ function endDrag() { if (!drag) return; drag = null; wrap.classList.remove('drag
 wrap.addEventListener('dragstart', e => e.preventDefault());
 wrap.addEventListener('selectstart', e => e.preventDefault());
 let FRAME_ROT = null, FRAME_TAP = 0;
-const onCorner = (x, y) => lastView && lastView.corners.some(q => Math.hypot(x - q[0], y - q[1]) < (IS_TOUCH ? 30 : 16));
+const onCorner = (x, y) => !EXPLORE() && lastView && lastView.corners.some(q => Math.hypot(x - q[0], y - q[1]) < (IS_TOUCH ? 30 : 16));
 let TARGET_HIT = null;
 const onTargetTag = (x, y) => TARGET_HIT && Math.abs(x - TARGET_HIT[0]) < TARGET_HIT[2] && Math.abs(y - TARGET_HIT[1]) < (IS_TOUCH ? 18 : 12);
 const onHandle = (x, y) => lastView && lastView.rot && Math.abs(x - lastView.handle[0]) < 40 && Math.abs(y - lastView.handle[1]) < (IS_TOUCH ? 20 : 13);
@@ -1986,6 +1998,16 @@ async function vfToggle(on) {
   vfSay(VF.on ? 'Hold the phone up like a camera. Drag to line the view up with the sky.' : '');
 }
 $('vfBtn').addEventListener('click', () => vfToggle(!VF.on));
+// Photo / Explore: Photo shows the camera's frame, its turn and exposure; Explore is just the sky.
+function setMode(m) {
+  S.mode = m === 'explore' ? 'explore' : 'photo';
+  for (const b of document.querySelectorAll('#modeSeg button')) b.classList.toggle('on', b.dataset.m === S.mode);
+  document.body.classList.toggle('explore', S.mode === 'explore');
+  save(); requestRender();
+}
+for (const b of document.querySelectorAll('#modeSeg button')) b.addEventListener('click', () => setMode(b.dataset.m));
+$('modeSeg').addEventListener('pointerdown', e => e.stopPropagation());
+setMode(S.mode);
 (function vfNoteEl() {
   const n = document.createElement('div'); n.id = 'vfNote'; $('skyWrap').appendChild(n);
   n.addEventListener('click', () => { VF.offAz = VF.offAlt = 0; localStorage.removeItem('nsp.vfAz'); localStorage.removeItem('nsp.vfAlt'); vfApply(); });

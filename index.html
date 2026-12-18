@@ -11,7 +11,7 @@
 <link rel="icon" type="image/png" sizes="48x48" href="assets/icons/nsp-48.png">
 <link rel="apple-touch-icon" href="assets/icons/nsp-apple-180.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css?v=51db915f">
+<link rel="stylesheet" href="style.css?v=9114fa19">
 </head>
 <body>
 <div id="splash" aria-hidden="true">
@@ -84,7 +84,7 @@
       <div class="readout small">Arrow keys step 10 min (Shift: 1 h). Click the timeline under the sky view to jump.</div>
     </section>
 
-    <section>
+    <section id="camSec" class="photoOnly">
       <h2>Camera and lens</h2>
       <div class="row">
         <label>Sensor <select id="sensor"></select></label>
@@ -197,11 +197,12 @@
       <div id="hud"></div>
       <div id="status"></div>
       <div id="skyTools">
+        <span id="modeSeg" title="Photo: the camera's frame, lenses, exposure and photo solving. Explore: just the sky."><button data-m="photo"><span class="ic">▭</span>Photo</button><button data-m="explore"><span class="ic">✧</span>Explore</button></span>
         <button id="playBtn" title="Play / pause time (Space)">▶</button>
         <button id="vfBtn" title="Hold the phone up: the view follows where it points"><span class="ic">◉</span>Viewfinder</button>
         <button id="eclBtn" title="The next total solar and lunar eclipses: click one to go there"><span class="ic">◐</span>Eclipses</button>
         <button id="sysBtn" title="Leave the ground for Earth and the solar system (or scroll out past the widest lens)"><span class="ic">☉</span>Solar system</button>
-        <button id="solveBtn" title="Open a night-sky photo: it finds the stars and shows exactly where the camera pointed"><span class="ic">▣</span>Solve photo</button>
+        <button id="solveBtn" class="photoOnly" title="Open a night-sky photo: it finds the stars and shows exactly where the camera pointed"><span class="ic">▣</span>Solve photo</button>
         <button id="whatBtn" title="Click, then click anything in the sky (or just right-click it)"><span class="ic">⌖</span>What is this?</button>
       </div>
       <div id="whatCard"></div>
@@ -219,7 +220,7 @@
 <script src="touch.js?v=32a49b6b"></script>
 <script src="remote.js?v=d117b1d8"></script>
 <script src="lib/tz.js"></script>
-<script src="app.js?v=e35412ae"></script>
+<script src="app.js?v=0bcd0afe"></script>
 <script src="detail.js?v=ceafe139"></script>
 <script src="explore.js?v=b71eafc0"></script>
 <script src="poi.js?v=21e962ae"></script>

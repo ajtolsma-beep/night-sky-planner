@@ -265,6 +265,9 @@ input[type=range]:focus { box-shadow: none; }
   color: #dfe6f3; font: 12.5px "Segoe UI", system-ui, sans-serif; box-shadow: 0 4px 14px rgba(0,0,0,0.45); width: auto; }
 #skyTools button:hover { background: rgba(30,40,68,0.85); border-color: rgba(160,185,240,0.4); }
 #skyTools .ic { color: var(--acc2); font-size: 14px; line-height: 1; }
+#skyTools #modeSeg { display: inline-flex; pointer-events: auto; }
+#skyTools #modeSeg button:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; border-right-width: 0; }
+#skyTools #modeSeg button:last-child { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 #skyTools #playBtn { width: 36px; justify-content: center; padding: 7px 0; }
 #skyTools button.on, #spBar button.on, #exBar button.on, #exPlay.on, #playTime.on { background: linear-gradient(135deg, #3b6fe0, #2b8fd0); border-color: #8fb4ff; color: #fff; }
 #skyTools button.on .ic { color: #fff; }
@@ -488,3 +491,6 @@ button:active { transform: scale(.93) !important; filter: brightness(1.25); tran
 #mapSec { padding-bottom: 6px; }
 #mapSec #map { border-radius: 4px; border: 1px solid var(--line); }
 #mapSec .hint { padding: 7px 2px 0; }
+
+/* Explore mode: the photography tools step aside (the frame itself is skipped in the drawing). */
+body.explore .photoOnly, body.explore #lensBar { display: none !important; }
