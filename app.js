@@ -40,7 +40,7 @@ const S = {
   aperture: 2.8, pitch: 5.9,
   az: 180, alt: 15, bortle: 3, look: 'photo', night: 0.08,   // night: planets' dark-side brightness (0-1)
   mode: 'photo',                                   // 'photo': the camera's frame and exposure; 'explore': just the sky
-  show: { stars: true, lines: true, mw: true, planets: true, labels: true, grid: true, terrain: true, buildings: true, dso: true, spots: true },
+  show: { stars: true, lines: true, mw: true, planets: true, labels: true, grid: true, terrain: true, buildings: false, dso: true, spots: true },
   horizon: null,                                   // Float32Array(720): terrain altitude (deg) every 0.5° of azimuth
 };
 (function loadSaved() {
@@ -269,7 +269,7 @@ async function computeHorizon() {
   terrainInfo();
   setStatus('');
   needNight = true; requestRender();
-  loadBuildings(token, lat, lon, h0, tiles);
+  // Buildings are no longer drawn into the skyline (removed v37: they read as spikes).
 }
 function terrainInfo() {
   const parts = [];
@@ -1320,7 +1320,7 @@ function drawBldMap() {
 }
 map.on('overlayadd', e => { if (e.layer === bldLayer) drawBldMap(); });
 const layersCtl = L.control.layers({ Satellite: satellite, Streets: streets, Topographic: topo },
-  { 'Buildings (height)': bldLayer }, { position: 'topright' }).addTo(map);
+  {}, { position: 'topright' }).addTo(map);
 // Remember the map style.
 map.on('baselayerchange', e => localStorage.setItem('nsp.base', e.name));
 { const b = localStorage.getItem('nsp.base'), m = { Streets: streets, Topographic: topo }; if (m[b]) { map.removeLayer(satellite); m[b].addTo(map); } }
