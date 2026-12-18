@@ -247,9 +247,13 @@
     }).catch(() => {});
     let reloaded = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSW && !reloaded) { reloaded = true; location.reload(); } });
-    // The version in use, under Settings > Show.
-    if (window.caches) caches.keys().then(ks => { const k = ks.find(x => x.startsWith('nsp-shell-v')), el = document.getElementById('appVer'); if (k && el) el.textContent = 'Version ' + k.slice(11); });
   }
+  // The version in use, under Settings > Show (from the server when online, the offline copy when not).
+  (() => {
+    const show = v => { const el = document.getElementById('appVer'); if (el && v) el.textContent = 'Version ' + v; };
+    fetch('sw.js', { cache: 'no-store' }).then(r => r.text()).then(t => show((t.match(/nsp-shell-v(\d+)/) || [])[1]))
+      .catch(() => window.caches && caches.keys().then(ks => { const k = ks.find(x => x.startsWith('nsp-shell-v')); show(k && k.slice(11)); }));
+  })();
 </script>
 </body>
 </html>
