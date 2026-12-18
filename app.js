@@ -2003,6 +2003,7 @@ function setMode(m) {
   S.mode = m === 'explore' ? 'explore' : 'photo';
   for (const b of document.querySelectorAll('#modeSeg button')) b.classList.toggle('on', b.dataset.m === S.mode);
   document.body.classList.toggle('explore', S.mode === 'explore');
+  if (S.mode === 'photo' && WHAT_MODE) $('whatBtn').click();   // What is this? belongs to Explore
   save(); requestRender();
 }
 for (const b of document.querySelectorAll('#modeSeg button')) b.addEventListener('click', () => setMode(b.dataset.m));
