@@ -62,6 +62,7 @@ const S = {
   S.shotFromAddress = true;
 })();
 applyZone();   // the spot's zone and its offset for the chosen night (runs again whenever the spot or the night changes)
+if (!S.shotFromAddress) setMoment(new Date());   // opening the app: right now (a shared link keeps its own moment)
 function save() {
   const { lat, lon, eye, tz, zone, tzAuto, sensor, focal, portrait, rot, aperture, pitch, az, alt, bortle, look, show, night } = S;
   localStorage.setItem('nightsky.state', JSON.stringify({ lat, lon, eye, tz, zone, tzAuto, sensor, focal, portrait, rot, aperture, pitch, az, alt, bortle, look, show, night }));
@@ -1886,6 +1887,25 @@ computeHorizon();
 loadCatalog().then(() => requestRender(), e => setStatus('Star catalogue failed to load: ' + e.message))
   .then(() => { if (window.splashDone) splashDone(); })
   .then(() => loadMilkyWay()).then(() => requestRender(), e => setStatus('Milky Way map failed to load: ' + e.message));
+// Opening the app: the camera goes to where the device is (the saved spot until the position comes back, or if
+// it's refused). A shared link keeps its own spot, and a spot picked in the meantime wins.
+(function hereAndNow() {
+  if (S.shotFromAddress || !navigator.geolocation) return;
+  const lat0 = S.lat, lon0 = S.lon;
+  navigator.geolocation.getCurrentPosition(pos => {
+    if (S.lat !== lat0 || S.lon !== lon0) return;
+    const { latitude: la, longitude: lo } = pos.coords;
+    if (Math.abs(la - S.lat) > 0.0005 || Math.abs(lo - S.lon) > 0.0005) {
+      map.setView([la, lo], Math.max(map.getZoom(), 11));
+      placeCamera(la, lo);
+    }
+    if (!PIN_MOMENT) { setMoment(new Date()); needNight = true; syncInputs(); requestRender(); }   // now, in this spot's zone
+  }, e => {
+    const msg = e.code === 1 ? 'Location not allowed: using the last spot' : 'Location unavailable: using the last spot';
+    setStatus(msg); setTimeout(() => { if ($('status').textContent === msg) setStatus(''); }, 6000);
+  },
+  { enableHighAccuracy: false, timeout: 20000, maximumAge: 10 * 60000 });
+})();
 // The Moon's map is small: load it straight away, not behind the 15 MB Milky Way, and try again if it fails
 // (without it the Moon is drawn as a flat phase shape).
 (async function moonMap(tries) {
